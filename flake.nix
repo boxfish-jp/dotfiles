@@ -74,11 +74,16 @@
     inputs:
     let
       inherit (inputs.nixpkgs.lib) hasPrefix;
-      inherit (inputs.nixpkgs.lib.fileset) fileFilter toList;
+      inherit (inputs.nixpkgs.lib.fileset)
+        difference
+        fileFilter
+        maybeMissing
+        toList
+        ;
 
       isFlakeModule = file: file.hasExt "nix" && file.name != "flake.nix" && !hasPrefix "_" file.name;
     in
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      imports = toList (fileFilter isFlakeModule ./.);
+      imports = toList (difference (fileFilter isFlakeModule ./.) (maybeMissing ./llm/dsh/_sources));
     };
 }

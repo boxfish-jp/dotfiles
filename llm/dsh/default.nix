@@ -4,7 +4,7 @@
   ...
 }:
 let
-  plugins = import ./_plugins.nix { inherit inputs lib; };
+  plugins = import ./_plugins.nix { inherit lib; };
   remoteSkills = import ./_remote-skills.nix;
 in
 {

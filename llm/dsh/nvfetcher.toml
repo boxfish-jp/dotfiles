@@ -1,0 +1,4 @@
+# プラグインを追加するときはここに書き、nix run .#dsh-plugins-update を実行する。
+[dsh-opencode-go]
+src.github_tag = "Duskriver/dsh-opencode-go"
+fetch.github = "Duskriver/dsh-opencode-go"

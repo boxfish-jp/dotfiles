@@ -1,11 +1,6 @@
-{
-  inputs,
-  lib,
-}:
+{ lib }:
 let
   pluginRoot = ./plugins;
-  depsFile = ./_deps.nix;
-  depsHashes = if builtins.pathExists depsFile then import depsFile else { };
 
   pluginNames = builtins.attrNames (
     lib.filterAttrs (
@@ -17,11 +12,6 @@ let
     ) (builtins.readDir pluginRoot)
   );
 
-  # npm で公開されているプラグインを GitHub の固定リビジョンから取得する。
-  # ピンは `_remote.nix`（`nix run .#dsh-plugins-update` が生成）に置く。
-  # lib/ を同梱済みなのでビルド工程は無く、依存は上流の package-lock.json どおり入れる。
-  remotePlugins = lib.mapAttrsToList (name: spec: spec // { inherit name; }) (import ./_remote.nix);
-
   sourceFor =
     name:
     let
@@ -31,128 +21,168 @@ let
         (dir + "/dist")
       ];
     in
-    if ignored == [ ] then dir else lib.fileset.difference dir (lib.fileset.unions ignored);
-
-  # npm は「dependencies と devDependencies の両方に書かれたパッケージ」を dev 扱いするため、
-  # `--omit=dev` や `npm prune --omit=dev` で実行時依存が落ちる。dsh プラグインでは
-  # それが import 失敗（entry が active にならない）として現れる。
-  # 例: dsh-opencode-go は @deepseek-ai/dsh-brand を両方に記載しており、
-  #     nix ビルドでこれが消えて `ERR_MODULE_NOT_FOUND` になっていた。
-  # 依存を入れる前に package.json と lock を揃える（実体は共有スクリプト）。
-  normalizeScript = builtins.readFile ./normalize-dual-dependencies.sh;
-
-  # 正規化後の src。`npm ci` は src の lock と deps キャッシュの lock の一致を検査するので、
-  # 依存キャッシュ（mkNodeApp が src から導出する）と同じ内容を渡す必要がある。
-  normalizedSource =
-    pkgs: name: src:
-    pkgs.runCommand "dsh-plugin-${name}-src" { nativeBuildInputs = [ pkgs.jq ]; } ''
-      ${normalizeScript}
-      cp -a ${src}/. $out
-      chmod -R u+w $out
-      normalize_dual_dependencies $out
-    '';
-
-  # src は正規化のため導出値になるので、mkNodeApp は評価時にソースを読めない。
-  # 元のソース（パス）からパッケージマネージャを判定して明示的に渡す。
-  detectPackageManager =
-    dir:
-    if builtins.pathExists (dir + "/pnpm-lock.yaml") then
-      "pnpm"
-    else if builtins.pathExists (dir + "/yarn.lock") then
-      (if builtins.pathExists (dir + "/.yarnrc.yml") then "yarn-berry" else "yarn")
+    if ignored == [ ] then
+      dir
     else
-      "npm";
-
-  packageFor =
-    pkgs: name:
-    let
-      dir = pluginRoot + "/${name}";
-      manifest = builtins.fromJSON (builtins.readFile (dir + "/package.json"));
-      scripts = manifest.scripts or { };
-      depsHash = depsHashes.${name} or null;
-    in
-    inputs.nix-node-build.lib.mkNodeApp {
-      inherit pkgs;
-      pname = "dsh-plugin-${name}";
-      version = manifest.version or "0.0.0";
-      src = normalizedSource pkgs name (sourceFor name);
-      packageManager = detectPackageManager dir;
-      # ビルド済みの lib/ を同梱するプラグインはビルド工程を持たない。
-      buildScript = if scripts ? build then "build" else null;
-      depsHash =
-        if depsHash != null then
-          depsHash
-        else
-          throw ''
-            dsh plugin "${name}" has no depsHash yet.
-            Run `nix run .#dsh-plugins-update` (npm) or set depsHash in llm/dsh/_deps.nix.
-          '';
-      pruneDev = true;
-      meta.description = manifest.description or "DSH plugin ${name}";
-    };
-
-  remotePackageFor =
-    pkgs: spec:
-    inputs.nix-node-build.lib.mkNodeApp {
-      inherit pkgs;
-      pname = "dsh-plugin-${spec.name}";
-      version = spec.version;
-      src = normalizedSource pkgs spec.name (
-        pkgs.fetchFromGitHub {
-          inherit (spec)
-            owner
-            repo
-            rev
-            hash
-            ;
-        }
-      );
-      packageManager = spec.packageManager or "npm";
-      inherit (spec) depsHash;
-      # lib/ を同梱済みで、リポジトリに build script が無い。
-      buildScript = null;
-      # ビルド工程が無いので、dev 依存はインストールしない。
-      # 上流 lock（開発依存を含む）をそのまま使うため、packument も取得する v2 を使う。
-      extraAttrs = {
-        npmDepsFetcherVersion = 2;
-        npmInstallFlags = [ "--omit=dev" ];
+      lib.fileset.toSource {
+        root = dir;
+        fileset = lib.fileset.difference dir (lib.fileset.unions ignored);
       };
-      meta.description = "DSH plugin ${spec.name}";
+
+  nodeModulesFor =
+    pkgs:
+    {
+      pname,
+      version,
+      src,
+      omitDev,
+    }:
+    (pkgs.importNpmLock.buildNodeModules {
+      npmRoot = src;
+      nodejs = pkgs.nodejs;
+      derivationArgs = {
+        inherit pname version;
+        # omitDev では二重記載の依存が npm により dev 扱いで落ちる。現行プラグインに重なりは無いため正規化しない。
+        npmInstallFlags = lib.optionals omitDev [ "--omit=dev" ];
+      };
+    }).overrideAttrs
+      (_: {
+        installPhase = ''
+          runHook preInstall
+          mkdir -p $out
+          if [ -d node_modules ]; then mv node_modules $out/; fi
+          runHook postInstall
+        '';
+      });
+
+  # ローカルプラグインは package.json / cordis.patch.yml / dist を出力する前提。
+  buildPluginTree =
+    pkgs:
+    {
+      pname,
+      version,
+      src,
+    }:
+    let
+      buildDeps = nodeModulesFor pkgs {
+        pname = "${pname}-build-deps";
+        inherit version src;
+        omitDev = false;
+      };
+    in
+    pkgs.stdenv.mkDerivation {
+      inherit pname version src;
+      nativeBuildInputs = [ pkgs.nodejs ];
+      buildPhase = ''
+        runHook preBuild
+        ln -s ${buildDeps}/node_modules node_modules
+        npm run build
+        runHook postBuild
+      '';
+      installPhase = ''
+        runHook preInstall
+        mkdir -p $out
+        cp -a package.json cordis.patch.yml dist $out/
+        runHook postInstall
+      '';
     };
+
+  mkPlugin =
+    pkgs:
+    {
+      pname,
+      version,
+      src,
+      build,
+      description ? "DSH plugin ${pname}",
+    }:
+    let
+      tree = if build then buildPluginTree pkgs { inherit pname version src; } else src;
+      nodeModules = nodeModulesFor pkgs {
+        pname = "${pname}-node-modules";
+        inherit version src;
+        omitDev = true;
+      };
+    in
+    pkgs.symlinkJoin {
+      name = "dsh-plugin-${pname}-${version}";
+      paths = [
+        tree
+        nodeModules
+      ];
+      # Node は realpath で解決するため、symlink のままだと source 側から依存を探して失敗する。
+      postBuild = ''
+        chmod -R u+w $out
+        if [ -e ${tree}/node_modules ]; then
+          echo "dsh plugin tree must not contain node_modules" >&2
+          exit 1
+        fi
+        cp -a --remove-destination ${tree}/. $out/
+      '';
+      meta.description = description;
+    };
+
+  localPlugins = map (
+    name:
+    let
+      manifest = builtins.fromJSON (builtins.readFile (pluginRoot + "/${name}/package.json"));
+    in
+    {
+      pname = name;
+      version = manifest.version or "0.0.0";
+      src = sourceFor name;
+      description = manifest.description or "DSH plugin ${name}";
+      build = manifest.scripts ? build;
+    }
+  ) pluginNames;
+
+  remotePluginsFor =
+    pkgs:
+    let
+      # callPackage は override / overrideDerivation をトップレベルに混ぜてプラグイン一覧として走査できないため callPackages を使う。
+      sources = pkgs.callPackages ./_sources/generated.nix { };
+    in
+    lib.mapAttrsToList (name: source: {
+      pname = name;
+      version = lib.removePrefix "v" source.version;
+      inherit (source) src;
+      description = "DSH plugin ${name}";
+      build = false;
+    }) sources;
+
+  pluginSpecs = pkgs: localPlugins ++ remotePluginsFor pkgs;
+in
+{
+  packagesFor =
+    pkgs:
+    lib.listToAttrs (
+      map (spec: lib.nameValuePair "dsh-plugin-${spec.pname}" (mkPlugin pkgs spec)) (pluginSpecs pkgs)
+    );
+
+  listFor = pkgs: map (mkPlugin pkgs) (pluginSpecs pkgs);
 
   updateScript =
     pkgs:
     pkgs.writeShellApplication {
       name = "dsh-plugins-update";
       runtimeInputs = [
-        pkgs.coreutils
-        pkgs.curl
-        pkgs.gawk
         pkgs.git
-        pkgs.gnugrep
-        pkgs.gnused
-        pkgs.jq
         pkgs.nix
-        pkgs.prefetch-npm-deps
+        pkgs.nvfetcher
       ];
       text = ''
-        export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
-      ''
-      + normalizeScript
-      + builtins.readFile ./update-plugins.sh;
+        base=""
+        for candidate in "$PWD" "$(git rev-parse --show-toplevel 2>/dev/null || true)"; do
+          if [ -n "$candidate" ] && [ -f "$candidate/llm/dsh/nvfetcher.toml" ]; then
+            base="$candidate"
+            break
+          fi
+        done
+        if [ -z "$base" ]; then
+          echo "dsh-plugins-update: llm/dsh/nvfetcher.toml が見つかりません。dotfiles の flake 内で実行してください。" >&2
+          exit 1
+        fi
+        exec nvfetcher --config "$base/llm/dsh/nvfetcher.toml" -o "$base/llm/dsh/_sources" "$@"
+      '';
     };
-in
-{
-  packagesFor =
-    pkgs:
-    lib.listToAttrs (
-      map (name: lib.nameValuePair "dsh-plugin-${name}" (packageFor pkgs name)) pluginNames
-      ++ map (
-        spec: lib.nameValuePair "dsh-plugin-${spec.name}" (remotePackageFor pkgs spec)
-      ) remotePlugins
-    );
-
-  listFor = pkgs: map (packageFor pkgs) pluginNames ++ map (remotePackageFor pkgs) remotePlugins;
-
-  inherit updateScript;
 }
