@@ -23,46 +23,9 @@ let
   # 入力の更新は `nix flake update`、depsHash は deps.lock.json（`nix run .#dsh-plugins-deps-update`）。
   remotePlugins = dshPluginSources;
 
-  sourceFor =
-    name:
-    let
-      dir = pluginRoot + "/${name}";
-      ignored = lib.filter builtins.pathExists [
-        (dir + "/node_modules")
-        (dir + "/dist")
-      ];
-    in
-    if ignored == [ ] then dir else lib.fileset.difference dir (lib.fileset.unions ignored);
-
-  # npm は「dependencies と devDependencies の両方に書かれたパッケージ」を dev 扱いするため、
-  # `--omit=dev` や `npm prune --omit=dev` で実行時依存が落ちる。dsh プラグインでは
-  # それが import 失敗（entry が active にならない）として現れる。
-  # 例: dsh-opencode-go は @deepseek-ai/dsh-brand を両方に記載しており、
-  #     nix ビルドでこれが消えて `ERR_MODULE_NOT_FOUND` になっていた。
-  # 依存を入れる前に package.json と lock を揃える（実体は共有スクリプト）。
-  normalizeScript = builtins.readFile ./normalize-dual-dependencies.sh;
-
-  # 正規化後の src。`npm ci` は src の lock と deps キャッシュの lock の一致を検査するので、
-  # 依存キャッシュ（mkNodeApp が src から導出する）と同じ内容を渡す必要がある。
-  normalizedSource =
-    pkgs: name: src:
-    pkgs.runCommand "dsh-plugin-${name}-src" { nativeBuildInputs = [ pkgs.jq ]; } ''
-      ${normalizeScript}
-      cp -a ${src}/. $out
-      chmod -R u+w $out
-      normalize_dual_dependencies $out
-    '';
-
-  # src は正規化のため導出値になるので、mkNodeApp は評価時にソースを読めない。
-  # 元のソース（パス）からパッケージマネージャを判定して明示的に渡す。
-  detectPackageManager =
-    dir:
-    if builtins.pathExists (dir + "/pnpm-lock.yaml") then
-      "pnpm"
-    else if builtins.pathExists (dir + "/yarn.lock") then
-      (if builtins.pathExists (dir + "/.yarnrc.yml") then "yarn-berry" else "yarn")
-    else
-      "npm";
+  # npm は dependencies と devDependencies の両方に書かれた依存を dev 扱いするため、
+  # pruneDev / --omit=dev で実行時依存が落ちる（以前 dsh-opencode-go で発生）。
+  # そのようなプラグインを追加するときは package.json とロックを runtime 側へ寄せる正規化が必要。
 
   # deps は全エントリの depsHash を deps.lock.json に集約して管理するため、
   # mkNodeApp の `deps` 引数方式は使わない。
@@ -75,7 +38,7 @@ let
     '');
 
   localEntry =
-    pkgs: name:
+    name:
     let
       dir = pluginRoot + "/${name}";
       manifest = builtins.fromJSON (builtins.readFile (dir + "/package.json"));
@@ -84,9 +47,8 @@ let
     {
       pname = "dsh-plugin-${name}";
       version = manifest.version or "0.0.0";
-      src = normalizedSource pkgs name (sourceFor name);
-      packageManager = detectPackageManager dir;
-      # ビルド済みの lib/ を同梱するプラグインはビルド工程を持たない。
+      src = dir;
+      # build script を持つプラグインだけビルドする。
       buildScript = if scripts ? build then "build" else null;
       depsHash = depsHashFor name;
       pruneDev = true;
@@ -94,46 +56,36 @@ let
     };
 
   remoteEntry =
-    pkgs: name: source:
+    name: source:
     let
-      dir = toString source;
-      manifest = builtins.fromJSON (builtins.readFile (dir + "/package.json"));
+      manifest = builtins.fromJSON (builtins.readFile (toString source + "/package.json"));
     in
-    if manifest ? dsh then
-      {
-        pname = "dsh-plugin-${name}";
-        version = manifest.version or "0.0.0";
-        src = normalizedSource pkgs name source;
-        packageManager = detectPackageManager dir;
-        depsHash = depsHashFor name;
-        # build script は実行しない（ビルド済みの lib/ を同梱している前提）。
-        buildScript =
-          if (manifest.scripts or { }) ? build then
-            lib.warn "dsh plugin ${name}: build script is ignored (the input must ship a prebuilt lib/)" null
-          else
-            null;
-        # ビルド工程が無いので、dev 依存はインストールしない。
-        # 上流 lock（開発依存を含む）をそのまま使うため、packument も取得する v2 を使う。
-        extraAttrs = {
-          npmDepsFetcherVersion = 2;
-          npmInstallFlags = [ "--omit=dev" ];
-        };
-        meta.description = manifest.description or "DSH plugin ${name}";
-      }
-    else
-      throw "dsh plugins: ${name} は DSH プラグインではありません (package.json に dsh フィールドがありません)。";
+    {
+      pname = "dsh-plugin-${name}";
+      version = manifest.version or "0.0.0";
+      src = source;
+      # ビルド済みの lib/ を同梱している前提で、build script は実行しない。
+      buildScript = null;
+      # ビルド工程が無いので、dev 依存はインストールしない。
+      # 上流 lock（開発依存を含む）をそのまま使うため、packument も取得する v2 を使う。
+      extraAttrs = {
+        npmDepsFetcherVersion = 2;
+        npmInstallFlags = [ "--omit=dev" ];
+      };
+      depsHash = depsHashFor name;
+      meta.description = manifest.description or "DSH plugin ${name}";
+    };
 
   nodePackages =
-    pkgs:
-    lib.mapAttrs (name: source: remoteEntry pkgs name source) remotePlugins
-    // lib.genAttrs pluginNames (localEntry pkgs);
+    lib.mapAttrs (name: source: remoteEntry name source) remotePlugins
+    // lib.genAttrs pluginNames localEntry;
 
   packagesFor =
     pkgs:
     lib.mapAttrs' (name: package: lib.nameValuePair "dsh-plugin-${name}" package) (
       inputs.nix-node-build.lib.mkNodeApps {
         inherit pkgs;
-        packages = nodePackages pkgs;
+        packages = nodePackages;
       }
     );
 in
@@ -152,7 +104,7 @@ in
     pkgs:
     inputs.nix-node-build.lib.mkNodeAppsDepsUpdateScript {
       inherit pkgs;
-      packages = nodePackages pkgs;
+      packages = nodePackages;
       name = "dsh-plugins-deps-update";
       output = "llm/dsh/deps.lock.json";
     };
