@@ -19,11 +19,15 @@
 
               mapfile -t shell_files < <(git ls-files -- '*.sh')
               if [ "''${#shell_files[@]}" -gt 0 ]; then
-                shellcheck --shell=bash --severity=warning "''${shell_files[@]}"
+                shellcheck --shell=bash "''${shell_files[@]}"
               fi
 
               stylua --check --config-path nvim/stylua.toml nvim
-              biome check llm/dsh/plugins/voicevox_notify/src llm/dsh/plugins/voicevox_notify/test vicinae/brave-search/src
+
+              mapfile -t ts_files < <(git ls-files -- '*.ts' '*.tsx')
+              if [ "''${#ts_files[@]}" -gt 0 ]; then
+                biome check "''${ts_files[@]}"
+              fi
             '';
           };
         in
