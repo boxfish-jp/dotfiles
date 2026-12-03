@@ -135,6 +135,7 @@ in
             biome
             typescript-language-server
             stylua
+            shellcheck
             nixd
             nixfmt
             lua-language-server
