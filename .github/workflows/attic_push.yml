@@ -8,7 +8,7 @@ name: attic-push
 on:
   push:
     branches:
-      - "**"
+      - nixos
     paths:
       - flake.lock
   workflow_dispatch:
