@@ -15,10 +15,7 @@ let
   };
 
   mkNvim =
-    {
-      pkgs,
-      dynamic ? false,
-    }:
+    { pkgs }:
     let
       vimdoc-ja = pkgs.vimUtils.buildVimPlugin {
         name = "vimdoc-ja";
@@ -78,8 +75,8 @@ let
         nvim-treesitter-parsers.regex
         nvim-treesitter-parsers.cpp
       ];
-      wrapRc = !dynamic;
-      luaRcContent = lib.optionalString (!dynamic) ''
+      wrapRc = true;
+      luaRcContent = ''
         vim.opt.rtp:prepend("${nvimConfigTree}")
         dofile("${nvimConfigTree}/init.lua")
       '';
@@ -88,28 +85,17 @@ in
 {
   perSystem =
     { pkgs, ... }:
-    let
-      nvim = mkNvim { inherit pkgs; };
-    in
     {
-      packages = {
-        nvim = nvim;
-        nvim-dynamic = mkNvim {
-          inherit pkgs;
-          dynamic = true;
-        };
-      };
+      packages.nvim = mkNvim { inherit pkgs; };
     };
 
   flake.homeModules.nvim =
-    { config, pkgs, ... }:
+    { pkgs, ... }:
     {
       home.packages = [ self.packages.${pkgs.system}.nvim ];
       home.sessionVariables = {
         EDITOR = "nvim";
         VISUAL = "nvim";
       };
-      xdg.configFile."nvim".source =
-        config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/dotfiles/nvim";
     };
 }
