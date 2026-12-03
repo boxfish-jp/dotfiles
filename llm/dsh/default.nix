@@ -1,10 +1,11 @@
 {
   inputs,
   lib,
+  dshPluginSources,
   ...
 }:
 let
-  plugins = import ./_plugins.nix { inherit inputs lib; };
+  plugins = import ./_plugins.nix { inherit inputs lib dshPluginSources; };
   remoteSkills = import ./_remote-skills.nix;
 in
 {
@@ -80,9 +81,9 @@ in
         dsh-agents-anywhere = dshAgentsAnywhere;
       };
 
-      apps.dsh-plugins-update = {
+      apps.dsh-plugins-deps-update = {
         type = "app";
-        program = lib.getExe (plugins.updateScript pkgs);
+        program = lib.getExe (plugins.depsUpdateScript pkgs);
       };
 
       apps.dsh-skills-update =

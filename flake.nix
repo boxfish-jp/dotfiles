@@ -27,6 +27,12 @@
       url = "github:boxfish-jp/nix-node-build";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    dsh-opencode-go = {
+      url = "github:Duskriver/dsh-opencode-go";
+      flake = false;
+    };
+
     anime-log-mcp = {
       url = "github:boxfish-jp/anime-log-mcp";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -77,8 +83,17 @@
       inherit (inputs.nixpkgs.lib.fileset) fileFilter toList;
 
       isFlakeModule = file: file.hasExt "nix" && file.name != "flake.nix" && !hasPrefix "_" file.name;
+
+      dshPluginSources = {
+        inherit (inputs) dsh-opencode-go;
+      };
     in
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      imports = toList (fileFilter isFlakeModule ./.);
-    };
+    inputs.flake-parts.lib.mkFlake
+      {
+        inherit inputs;
+        specialArgs.dshPluginSources = dshPluginSources;
+      }
+      {
+        imports = toList (fileFilter isFlakeModule ./.);
+      };
 }
