@@ -1,10 +1,11 @@
 {
   inputs,
   lib,
+  dshPluginSources,
   ...
 }:
 let
-  plugins = import ./_plugins.nix { inherit inputs lib; };
+  plugins = import ./_plugins.nix { inherit inputs lib dshPluginSources; };
   remoteSkills = import ./_remote-skills.nix;
 in
 {

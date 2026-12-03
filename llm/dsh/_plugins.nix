@@ -1,6 +1,7 @@
 {
   inputs,
   lib,
+  dshPluginSources,
 }:
 let
   pluginRoot = ./plugins;
@@ -18,26 +19,9 @@ let
     ) (builtins.readDir pluginRoot)
   );
 
-  # DSH プラグインは input として flake.nix に宣言する（ソースのみ取り込むものは flake = false）。
-  # package.json に dsh フィールドを持つ input を拾い、ビルドはローカルプラグインと同じ経路に載せる。
+  # flake.nix の dshPluginSources で宣言したプラグイン。キーがプラグイン名になる。
   # 入力の更新は `nix flake update`、depsHash は deps.lock.json（`nix run .#dsh-plugins-deps-update`）。
-  sourcePathOf =
-    input:
-    if lib.isAttrs input then
-      (if input ? outPath then toString input.outPath else null)
-    else
-      toString input;
-
-  isDshPlugin =
-    input:
-    let
-      dir = sourcePathOf input;
-    in
-    dir != null
-    && builtins.pathExists (dir + "/package.json")
-    && (builtins.fromJSON (builtins.readFile (dir + "/package.json"))) ? dsh;
-
-  remotePlugins = lib.filterAttrs (_: isDshPlugin) inputs;
+  remotePlugins = dshPluginSources;
 
   sourceFor =
     name:
@@ -112,29 +96,32 @@ let
   remoteEntry =
     pkgs: name: source:
     let
-      dir = sourcePathOf source;
+      dir = toString source;
       manifest = builtins.fromJSON (builtins.readFile (dir + "/package.json"));
     in
-    {
-      pname = "dsh-plugin-${name}";
-      version = manifest.version or "0.0.0";
-      src = normalizedSource pkgs name source;
-      packageManager = detectPackageManager dir;
-      depsHash = depsHashFor name;
-      # lib/ を同梱済みで、リポジトリに build script が無い。
-      buildScript =
-        if (manifest.scripts or { }) ? build then
-          lib.warn "dsh plugin ${name}: build script is ignored (the input must ship a prebuilt lib/)" null
-        else
-          null;
-      # ビルド工程が無いので、dev 依存はインストールしない。
-      # 上流 lock（開発依存を含む）をそのまま使うため、packument も取得する v2 を使う。
-      extraAttrs = {
-        npmDepsFetcherVersion = 2;
-        npmInstallFlags = [ "--omit=dev" ];
-      };
-      meta.description = manifest.description or "DSH plugin ${name}";
-    };
+    if manifest ? dsh then
+      {
+        pname = "dsh-plugin-${name}";
+        version = manifest.version or "0.0.0";
+        src = normalizedSource pkgs name source;
+        packageManager = detectPackageManager dir;
+        depsHash = depsHashFor name;
+        # build script は実行しない（ビルド済みの lib/ を同梱している前提）。
+        buildScript =
+          if (manifest.scripts or { }) ? build then
+            lib.warn "dsh plugin ${name}: build script is ignored (the input must ship a prebuilt lib/)" null
+          else
+            null;
+        # ビルド工程が無いので、dev 依存はインストールしない。
+        # 上流 lock（開発依存を含む）をそのまま使うため、packument も取得する v2 を使う。
+        extraAttrs = {
+          npmDepsFetcherVersion = 2;
+          npmInstallFlags = [ "--omit=dev" ];
+        };
+        meta.description = manifest.description or "DSH plugin ${name}";
+      }
+    else
+      throw "dsh plugins: ${name} は DSH プラグインではありません (package.json に dsh フィールドがありません)。";
 
   duplicateNames = lib.intersectLists pluginNames (builtins.attrNames remotePlugins);
 
