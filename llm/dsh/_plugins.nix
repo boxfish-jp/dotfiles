@@ -123,15 +123,10 @@ let
     else
       throw "dsh plugins: ${name} は DSH プラグインではありません (package.json に dsh フィールドがありません)。";
 
-  duplicateNames = lib.intersectLists pluginNames (builtins.attrNames remotePlugins);
-
   nodePackages =
     pkgs:
-    if duplicateNames != [ ] then
-      throw "dsh plugins: ${lib.concatStringsSep ", " duplicateNames} がローカルとリモートの両方にあります。名前を変えてください。"
-    else
-      lib.mapAttrs (name: source: remoteEntry pkgs name source) remotePlugins
-      // lib.genAttrs pluginNames (localEntry pkgs);
+    lib.mapAttrs (name: source: remoteEntry pkgs name source) remotePlugins
+    // lib.genAttrs pluginNames (localEntry pkgs);
 
   packagesFor =
     pkgs:
