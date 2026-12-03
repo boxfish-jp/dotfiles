@@ -32,7 +32,7 @@ TITLE=$(echo "$HTML" | tr '\n' ' ' | sed -n 's/.*<title>\(.*\)<\/title>.*/\1/Ip'
 TITLE="${TITLE:-$DOMAIN}"
 
 # 4. アイコン抽出（rel="icon" or "shortcut icon" を探し、hrefを取得）
-FAV_HREF=$(echo "$HTML" | tr '\n' ' ' | grep -oi '<link[^>]*rel=["'"'"'][^"'"'"]*icon[^"'"'"]*["'"'"'][^>]*>' | head -n 1 | grep -oi 'href=["'"'"'][^"'"'"']*["'"'"']' | sed "s/href=['\"]//;s/['\"]//")
+FAV_HREF=$(echo "$HTML" | tr '\n' ' ' | grep -oi "<link[^>]*rel=[\"'][^\"']*icon[^\"']*[\"'][^>]*>" | head -n 1 | grep -oi "href=[\"'][^\"']*[\"']" | sed "s/href=['\"]//;s/['\"]//")
 
 if [[ "$FAV_HREF" == http* ]]; then
   ICON="$FAV_HREF"
