@@ -27,6 +27,18 @@
       url = "github:boxfish-jp/nix-node-build";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # DSH プラグインは input としてここに追加する。ソースだけ取り込むので flake = false を使う。
+    # package.json に `dsh` フィールドを持つ input が llm/dsh のプラグインとしてビルドされる。
+    # input 名がそのままプラグイン名・llm/dsh/deps.lock.json のキー・パッケージ名
+    # `dsh-plugin-<input 名>` になる。ビルド済みの `lib/` を同梱している前提で build script は実行しない。
+    # `nix flake update` で既定ブランチの先頭に進む。タグ固定は URL に `?ref=v0.5.3` のように付ける。
+    # pin を進めた後は `nix run .#dsh-plugins-deps-update` で depsHash を更新し、差分をコミットする。
+    dsh-opencode-go = {
+      url = "github:Duskriver/dsh-opencode-go";
+      flake = false;
+    };
+
     anime-log-mcp = {
       url = "github:boxfish-jp/anime-log-mcp";
       inputs.nixpkgs.follows = "nixpkgs";

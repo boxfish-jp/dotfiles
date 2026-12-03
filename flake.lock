@@ -111,6 +111,22 @@
         "type": "github"
       }
     },
+    "dsh-opencode-go": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796238867,
+        "narHash": "sha256-8IOSD9AQEuj0zU3I4qQPvtqAf1yndRrrFWvGrjTRuqg=",
+        "owner": "Duskriver",
+        "repo": "dsh-opencode-go",
+        "rev": "632459580ced232fa1a2f335f096203af05957f5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Duskriver",
+        "repo": "dsh-opencode-go",
+        "type": "github"
+      }
+    },
     "dsh-profile-nix": {
       "inputs": {
         "nixpkgs": [
@@ -379,11 +395,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793027274,
-        "narHash": "sha256-j5DIFfbk9jIUsjfAsnaqmnTfKXa+bdT2tDLLF/JKh4E=",
+        "lastModified": 1796298281,
+        "narHash": "sha256-XRvMSf2MpF04kFHuKDfZ+6njPBywpIyRiVPp6kBOMoc=",
         "owner": "boxfish-jp",
         "repo": "nix-node-build",
-        "rev": "aa177c7d8b49b48b01ca65e79811786b475da7b7",
+        "rev": "3d339f4fc277ce7a7024b32906df6f6796c0a7c9",
         "type": "github"
       },
       "original": {
@@ -587,6 +603,7 @@
         "anime-log-mcp": "anime-log-mcp",
         "bootvine": "bootvine",
         "browser-chan": "browser-chan",
+        "dsh-opencode-go": "dsh-opencode-go",
         "dsh-profile-nix": "dsh-profile-nix",
         "flake-parts": "flake-parts_2",
         "fuguo-api": "fuguo-api",

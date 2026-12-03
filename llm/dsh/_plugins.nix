@@ -4,8 +4,9 @@
 }:
 let
   pluginRoot = ./plugins;
-  depsFile = ./_deps.nix;
-  depsHashes = if builtins.pathExists depsFile then import depsFile else { };
+  depsFile = ./deps.lock.json;
+  depsHashes =
+    if builtins.pathExists depsFile then builtins.fromJSON (builtins.readFile depsFile) else { };
 
   pluginNames = builtins.attrNames (
     lib.filterAttrs (
@@ -17,10 +18,26 @@ let
     ) (builtins.readDir pluginRoot)
   );
 
-  # npm で公開されているプラグインを GitHub の固定リビジョンから取得する。
-  # ピンは `_remote.nix`（`nix run .#dsh-plugins-update` が生成）に置く。
-  # lib/ を同梱済みなのでビルド工程は無く、依存は上流の package-lock.json どおり入れる。
-  remotePlugins = lib.mapAttrsToList (name: spec: spec // { inherit name; }) (import ./_remote.nix);
+  # DSH プラグインは input として flake.nix に宣言する（ソースのみ取り込むものは flake = false）。
+  # package.json に dsh フィールドを持つ input を拾い、ビルドはローカルプラグインと同じ経路に載せる。
+  # 入力の更新は `nix flake update`、depsHash は deps.lock.json（`nix run .#dsh-plugins-deps-update`）。
+  sourcePathOf =
+    input:
+    if lib.isAttrs input then
+      (if input ? outPath then toString input.outPath else null)
+    else
+      toString input;
+
+  isDshPlugin =
+    input:
+    let
+      dir = sourcePathOf input;
+    in
+    dir != null
+    && builtins.pathExists (dir + "/package.json")
+    && (builtins.fromJSON (builtins.readFile (dir + "/package.json"))) ? dsh;
+
+  remotePlugins = lib.filterAttrs (_: isDshPlugin) inputs;
 
   sourceFor =
     name:
@@ -63,96 +80,98 @@ let
     else
       "npm";
 
-  packageFor =
+  # deps は全エントリの depsHash を deps.lock.json に集約して管理するため、
+  # mkNodeApp の `deps` 引数方式は使わない。
+  depsHashFor =
+    name:
+    depsHashes.${name} or (throw ''
+      dsh plugin "${name}" has no depsHash in llm/dsh/deps.lock.json.
+      Run `nix run .#dsh-plugins-deps-update` to compute it, then `git add llm/dsh/deps.lock.json`
+      (git flakes do not evaluate untracked files).
+    '');
+
+  localEntry =
     pkgs: name:
     let
       dir = pluginRoot + "/${name}";
       manifest = builtins.fromJSON (builtins.readFile (dir + "/package.json"));
       scripts = manifest.scripts or { };
-      depsHash = depsHashes.${name} or null;
     in
-    inputs.nix-node-build.lib.mkNodeApp {
-      inherit pkgs;
+    {
       pname = "dsh-plugin-${name}";
       version = manifest.version or "0.0.0";
       src = normalizedSource pkgs name (sourceFor name);
       packageManager = detectPackageManager dir;
       # ビルド済みの lib/ を同梱するプラグインはビルド工程を持たない。
       buildScript = if scripts ? build then "build" else null;
-      depsHash =
-        if depsHash != null then
-          depsHash
-        else
-          throw ''
-            dsh plugin "${name}" has no depsHash yet.
-            Run `nix run .#dsh-plugins-update` (npm) or set depsHash in llm/dsh/_deps.nix.
-          '';
+      depsHash = depsHashFor name;
       pruneDev = true;
       meta.description = manifest.description or "DSH plugin ${name}";
     };
 
-  remotePackageFor =
-    pkgs: spec:
-    inputs.nix-node-build.lib.mkNodeApp {
-      inherit pkgs;
-      pname = "dsh-plugin-${spec.name}";
-      version = spec.version;
-      src = normalizedSource pkgs spec.name (
-        pkgs.fetchFromGitHub {
-          inherit (spec)
-            owner
-            repo
-            rev
-            hash
-            ;
-        }
-      );
-      packageManager = spec.packageManager or "npm";
-      inherit (spec) depsHash;
+  remoteEntry =
+    pkgs: name: source:
+    let
+      dir = sourcePathOf source;
+      manifest = builtins.fromJSON (builtins.readFile (dir + "/package.json"));
+    in
+    {
+      pname = "dsh-plugin-${name}";
+      version = manifest.version or "0.0.0";
+      src = normalizedSource pkgs name source;
+      packageManager = detectPackageManager dir;
+      depsHash = depsHashFor name;
       # lib/ を同梱済みで、リポジトリに build script が無い。
-      buildScript = null;
+      buildScript =
+        if (manifest.scripts or { }) ? build then
+          lib.warn "dsh plugin ${name}: build script is ignored (the input must ship a prebuilt lib/)" null
+        else
+          null;
       # ビルド工程が無いので、dev 依存はインストールしない。
       # 上流 lock（開発依存を含む）をそのまま使うため、packument も取得する v2 を使う。
       extraAttrs = {
         npmDepsFetcherVersion = 2;
         npmInstallFlags = [ "--omit=dev" ];
       };
-      meta.description = "DSH plugin ${spec.name}";
+      meta.description = manifest.description or "DSH plugin ${name}";
     };
 
-  updateScript =
+  duplicateNames = lib.intersectLists pluginNames (builtins.attrNames remotePlugins);
+
+  nodePackages =
     pkgs:
-    pkgs.writeShellApplication {
-      name = "dsh-plugins-update";
-      runtimeInputs = [
-        pkgs.coreutils
-        pkgs.curl
-        pkgs.gawk
-        pkgs.git
-        pkgs.gnugrep
-        pkgs.gnused
-        pkgs.jq
-        pkgs.nix
-        pkgs.prefetch-npm-deps
-      ];
-      text = ''
-        export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
-      ''
-      + normalizeScript
-      + builtins.readFile ./update-plugins.sh;
-    };
-in
-{
+    if duplicateNames != [ ] then
+      throw "dsh plugins: ${lib.concatStringsSep ", " duplicateNames} がローカルとリモートの両方にあります。名前を変えてください。"
+    else
+      lib.mapAttrs (name: source: remoteEntry pkgs name source) remotePlugins
+      // lib.genAttrs pluginNames (localEntry pkgs);
+
   packagesFor =
     pkgs:
-    lib.listToAttrs (
-      map (name: lib.nameValuePair "dsh-plugin-${name}" (packageFor pkgs name)) pluginNames
-      ++ map (
-        spec: lib.nameValuePair "dsh-plugin-${spec.name}" (remotePackageFor pkgs spec)
-      ) remotePlugins
+    lib.mapAttrs' (name: package: lib.nameValuePair "dsh-plugin-${name}" package) (
+      inputs.nix-node-build.lib.mkNodeApps {
+        inherit pkgs;
+        packages = nodePackages pkgs;
+      }
     );
+in
+{
+  inherit packagesFor;
 
-  listFor = pkgs: map (packageFor pkgs) pluginNames ++ map (remotePackageFor pkgs) remotePlugins;
+  # mkDsh へは従来どおりローカル (pluginNames) → リモート (flake input) の順で渡す。
+  listFor =
+    pkgs:
+    let
+      packages = packagesFor pkgs;
+    in
+    map (name: packages.${"dsh-plugin-${name}"}) (pluginNames ++ builtins.attrNames remotePlugins);
 
-  inherit updateScript;
+  depsUpdateScript =
+    pkgs:
+    inputs.nix-node-build.lib.mkNodeAppsDepsUpdateScript {
+      inherit pkgs;
+      packages = nodePackages pkgs;
+      name = "dsh-plugins-deps-update";
+      output = "llm/dsh/deps.lock.json";
+    };
 }
