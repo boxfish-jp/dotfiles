@@ -21,10 +21,6 @@ let
 
   remotePlugins = dshPluginSources;
 
-  # npm は dependencies と devDependencies の両方に書かれた依存を dev 扱いするため、
-  # pruneDev / --omit=dev で実行時依存が落ちる（以前 dsh-opencode-go で発生）。
-  # そのようなプラグインを追加するときは package.json とロックを runtime 側へ寄せる正規化が必要。
-
   depsHashFor =
     name:
     depsHashes.${name} or (throw ''
@@ -44,7 +40,6 @@ let
       pname = "dsh-plugin-${name}";
       version = manifest.version or "0.0.0";
       src = dir;
-      # build script を持つプラグインだけビルドする。
       buildScript = if scripts ? build then "build" else null;
       depsHash = depsHashFor name;
       pruneDev = true;
