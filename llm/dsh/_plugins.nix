@@ -19,16 +19,12 @@ let
     ) (builtins.readDir pluginRoot)
   );
 
-  # flake.nix の dshPluginSources で宣言したプラグイン。キーがプラグイン名になる。
-  # 入力の更新は `nix flake update`、depsHash は deps.lock.json（`nix run .#dsh-plugins-deps-update`）。
   remotePlugins = dshPluginSources;
 
   # npm は dependencies と devDependencies の両方に書かれた依存を dev 扱いするため、
   # pruneDev / --omit=dev で実行時依存が落ちる（以前 dsh-opencode-go で発生）。
   # そのようなプラグインを追加するときは package.json とロックを runtime 側へ寄せる正規化が必要。
 
-  # deps は全エントリの depsHash を deps.lock.json に集約して管理するため、
-  # mkNodeApp の `deps` 引数方式は使わない。
   depsHashFor =
     name:
     depsHashes.${name} or (throw ''
@@ -66,8 +62,6 @@ let
       src = source;
       # ビルド済みの lib/ を同梱している前提で、build script は実行しない。
       buildScript = null;
-      # ビルド工程が無いので、dev 依存はインストールしない。
-      # 上流 lock（開発依存を含む）をそのまま使うため、packument も取得する v2 を使う。
       extraAttrs = {
         npmDepsFetcherVersion = 2;
         npmInstallFlags = [ "--omit=dev" ];

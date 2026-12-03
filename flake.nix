@@ -28,12 +28,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # DSH プラグインはここに input として追加する。ソースだけ取り込むので flake = false を使う。
-    # 追加したら outputs の dshPluginSources にも名前を足す（nix は inputs を式で生成できない）。
-    # キーがプラグイン名・llm/dsh/deps.lock.json のキー・パッケージ名 `dsh-plugin-<キー>` になる。
-    # ビルド済みの `lib/` を同梱している前提で build script は実行しない。
-    # `nix flake update` で既定ブランチの先頭に進む。タグ固定は URL に `?ref=v0.5.3` のように付ける。
-    # pin を進めた後は `nix run .#dsh-plugins-deps-update` で depsHash を更新し、差分をコミットする。
     dsh-opencode-go = {
       url = "github:Duskriver/dsh-opencode-go";
       flake = false;
@@ -90,7 +84,6 @@
 
       isFlakeModule = file: file.hasExt "nix" && file.name != "flake.nix" && !hasPrefix "_" file.name;
 
-      # nix は flake.nix の inputs を式で生成できないため、プラグイン名は明示的に列挙する。
       dshPluginSources = {
         inherit (inputs) dsh-opencode-go;
       };
