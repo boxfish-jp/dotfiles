@@ -33,6 +33,11 @@
       flake = false;
     };
 
+    imozuru-dsh = {
+      url = "github:boxfish-jp/imozuru-dsh";
+      flake = false;
+    };
+
     anime-log-mcp = {
       url = "github:boxfish-jp/anime-log-mcp";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -87,11 +92,16 @@
       dshPluginSources = {
         inherit (inputs) dsh-opencode-go;
       };
+
+      dshSkillSources = {
+        inherit (inputs) imozuru-dsh;
+      };
     in
     inputs.flake-parts.lib.mkFlake
       {
         inherit inputs;
         specialArgs.dshPluginSources = dshPluginSources;
+        specialArgs.dshSkillSources = dshSkillSources;
       }
       {
         imports = toList (fileFilter isFlakeModule ./.);

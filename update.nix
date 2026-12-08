@@ -21,7 +21,6 @@
                 echo "deps の更新に失敗したため flake.lock を元に戻しました。再実行してください。" >&2
                 exit 1
               fi
-              nix run .#dsh-skills-update
               echo "flake.lock と llm/dsh/deps.lock.json の差分を確認してコミットしてください。" >&2
             '';
           };

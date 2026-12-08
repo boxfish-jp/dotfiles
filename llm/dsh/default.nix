@@ -2,11 +2,11 @@
   inputs,
   lib,
   dshPluginSources,
+  dshSkillSources,
   ...
 }:
 let
   plugins = import ./_plugins.nix { inherit inputs lib dshPluginSources; };
-  remoteSkills = import ./_remote-skills.nix;
 in
 {
   perSystem =
@@ -32,20 +32,12 @@ in
 
       agentsAnywhereBridge = import ./_agents-anywhere.nix { inherit inputs pkgs; };
 
-      remoteSkillSources = lib.mapAttrsToList (
+      skillSources = lib.mapAttrsToList (
         name: source:
-        if !(source ? owner) || !(source ? repo) || !(source ? rev) || !(source ? hash) then
-          throw "dsh skills: ${name} に owner/repo/rev/hash が揃っていません。nix run .#dsh-skills-update を実行してください。"
-        else
-          pkgs.fetchFromGitHub {
-            inherit (source)
-              owner
-              repo
-              rev
-              hash
-              ;
-          }
-      ) remoteSkills;
+        pkgs.runCommand "dsh-skill-${name}" { } ''
+          cp -r ${source} "$out"
+        ''
+      ) dshSkillSources;
 
       mkDsh =
         profiles:
@@ -54,7 +46,7 @@ in
           dsh = inputs.llm-agents.packages.${pkgs.system}.dsh;
           # mkDsh の既定は 8080 だが、dsh の web 既定は 3080 なので合わせる。
           webPort = 3080;
-          skills = [ ../skills ] ++ remoteSkillSources;
+          skills = [ ../skills ] ++ skillSources;
           plugins = plugins.listFor pkgs ++ [ mcpBundle ];
           inherit profiles;
         };
@@ -85,25 +77,6 @@ in
         type = "app";
         program = lib.getExe (plugins.depsUpdateScript pkgs);
       };
-
-      apps.dsh-skills-update =
-        let
-          updateScript = pkgs.writeShellApplication {
-            name = "dsh-skills-update";
-            runtimeInputs = with pkgs; [
-              coreutils
-              gawk
-              git
-              jq
-              nix
-            ];
-            text = builtins.readFile ./update-skills.sh;
-          };
-        in
-        {
-          type = "app";
-          program = "${updateScript}/bin/dsh-skills-update";
-        };
     };
 
   flake.homeModules.dsh =

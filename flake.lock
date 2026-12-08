@@ -336,6 +336,22 @@
         "type": "github"
       }
     },
+    "imozuru-dsh": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793854873,
+        "narHash": "sha256-QGw+QkrtSMImz6/rGW2E8muJ0vZAOWx3jHusW/z/biQ=",
+        "owner": "boxfish-jp",
+        "repo": "imozuru-dsh",
+        "rev": "7434dad93255014761a234b825d0e13286f4c9bb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boxfish-jp",
+        "repo": "imozuru-dsh",
+        "type": "github"
+      }
+    },
     "import-tree": {
       "locked": {
         "lastModified": 1788467110,
@@ -608,6 +624,7 @@
         "flake-parts": "flake-parts_2",
         "fuguo-api": "fuguo-api",
         "home-manager": "home-manager",
+        "imozuru-dsh": "imozuru-dsh",
         "llm-agents": "llm-agents",
         "nix-flatpak": "nix-flatpak",
         "nix-node-build": "nix-node-build",
