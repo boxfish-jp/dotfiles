@@ -58,7 +58,7 @@ metadata:
 |---|---|
 | 個人 | `~/.dsh/skills/`（`$DSH_HOME/skills`） |
 | プロジェクト | `<projectRoot>/.agents/skills/`（`.dsh/skills/` は使わない） |
-| このリポジトリ | `llm/skills/<name>/` → `llm/dsh/default.nix` の `skills = [ ../skills ]` → 生成される `@dsh-nix/skills` の `customSkillDirs`。置いただけでは discovery されず再ビルドが要る |
+| このリポジトリ | `llm/skills/<name>/` → `llm/dsh/default.nix` の `skills = [ ../skills ] ++ skillSources` → 生成される `@dsh-nix/skills` の `customSkillDirs`。置いただけでは discovery されず再ビルドが要る |
 
 - プロジェクトのスキルを作るときは `<projectRoot>/.agents/skills/<name>/SKILL.md` に置く。`.dsh/skills/` は使わない。`projectRoot` は `.git` を持つ最も近い祖先
 - ディレクトリ名は `skills`（複数形）。`.agents/skill/` は discovery されない
