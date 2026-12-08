@@ -19,8 +19,6 @@ let
     ) (builtins.readDir pluginRoot)
   );
 
-  remotePlugins = dshPluginSources;
-
   depsHashFor =
     name:
     depsHashes.${name} or (throw ''
@@ -29,45 +27,31 @@ let
       (git flakes do not evaluate untracked files).
     '');
 
-  localEntry =
-    name:
+  entry =
+    name: src:
     let
-      dir = pluginRoot + "/${name}";
-      manifest = builtins.fromJSON (builtins.readFile (dir + "/package.json"));
+      manifest = builtins.fromJSON (builtins.readFile (toString src + "/package.json"));
       scripts = manifest.scripts or { };
     in
     {
       pname = "dsh-plugin-${name}";
       version = manifest.version or "0.0.0";
-      src = dir;
-      buildScript = if scripts ? build then "build" else null;
+      inherit src;
+      buildScript =
+        if scripts ? build then
+          "build"
+        else if scripts ? compile then
+          "compile"
+        else
+          null;
       depsHash = depsHashFor name;
       pruneDev = true;
       meta.description = manifest.description or "DSH plugin ${name}";
     };
 
-  remoteEntry =
-    name: source:
-    let
-      manifest = builtins.fromJSON (builtins.readFile (toString source + "/package.json"));
-    in
-    {
-      pname = "dsh-plugin-${name}";
-      version = manifest.version or "0.0.0";
-      src = source;
-      # ビルド済みの lib/ を同梱している前提で、build script は実行しない。
-      buildScript = null;
-      extraAttrs = {
-        npmDepsFetcherVersion = 2;
-        npmInstallFlags = [ "--omit=dev" ];
-      };
-      depsHash = depsHashFor name;
-      meta.description = manifest.description or "DSH plugin ${name}";
-    };
-
   nodePackages =
-    lib.mapAttrs (name: source: remoteEntry name source) remotePlugins
-    // lib.genAttrs pluginNames localEntry;
+    lib.mapAttrs entry dshPluginSources
+    // lib.genAttrs pluginNames (name: entry name (pluginRoot + "/${name}"));
 
   packagesFor =
     pkgs:
@@ -87,7 +71,7 @@ in
     let
       packages = packagesFor pkgs;
     in
-    map (name: packages.${"dsh-plugin-${name}"}) (pluginNames ++ builtins.attrNames remotePlugins);
+    map (name: packages.${"dsh-plugin-${name}"}) (pluginNames ++ builtins.attrNames dshPluginSources);
 
   depsUpdateScript =
     pkgs:
