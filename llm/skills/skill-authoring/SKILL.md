@@ -184,5 +184,5 @@ skill-name/
 - `references/frontmatter.md` — DSH が読むキーと無視するキー、落とし穴
 - `references/design-patterns.md` — 複数エージェント、入力分岐、二層、版追随などの失敗モード別パターン
 - `checklists/pre-publish.md` — 公開前チェックリスト
-- `llm/dsh/default.nix` — このリポジトリのスキルを Nix bundle に渡す設定
-- [boxfish-jp/mkdsh-nix](https://github.com/boxfish-jp/mkdsh-nix) — 生成 bundle 名と `customSkillDirs` の一次情報
+- `<repoRoot>/llm/dsh/default.nix` — このリポジトリのスキルを Nix bundle に渡す設定
+- [lib/skills.nix (b03184e)](https://github.com/boxfish-jp/mkdsh-nix/blob/b03184e9707f8ec4e5633c8dc3fdaacbcc40ffc5/lib/skills.nix) — 生成 bundle 名とその patch（`customSkillDirs`）の一次情報
