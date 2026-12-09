@@ -58,7 +58,7 @@ metadata:
 |---|---|
 | 個人 | `~/.dsh/skills/`（`$DSH_HOME/skills`） |
 | プロジェクト | `<projectRoot>/.agents/skills/`（`.dsh/skills/` は使わない） |
-| このリポジトリ | `llm/skills/<name>/` → `llm/dsh/default.nix` の `skills = [ ../skills ] ++ skillSources` → 生成される `@mkdsh-nix/skills` の `customSkillDirs`。置いただけでは discovery されず再ビルドが要る |
+| このリポジトリ | `llm/skills/<name>/` → `llm/dsh/default.nix` の `skills = [ ../skills ] ++ skillSources` → Nix ビルド時に生成されるスキル用 bundle の `customSkillDirs`。置いただけでは discovery されず再ビルドが要る |
 
 - プロジェクトのスキルを作るときは `<projectRoot>/.agents/skills/<name>/SKILL.md` に置く。`.dsh/skills/` は使わない。`projectRoot` は `.git` を持つ最も近い祖先
 - ディレクトリ名は `skills`（複数形）。`.agents/skill/` は discovery されない
@@ -184,3 +184,5 @@ skill-name/
 - `references/frontmatter.md` — DSH が読むキーと無視するキー、落とし穴
 - `references/design-patterns.md` — 複数エージェント、入力分岐、二層、版追随などの失敗モード別パターン
 - `checklists/pre-publish.md` — 公開前チェックリスト
+- `llm/dsh/default.nix` — このリポジトリのスキルを Nix bundle に渡す設定
+- [boxfish-jp/mkdsh-nix](https://github.com/boxfish-jp/mkdsh-nix) — 生成 bundle 名と `customSkillDirs` の一次情報
