@@ -12,24 +12,6 @@ in
   perSystem =
     { pkgs, ... }:
     let
-      mcpBundle = pkgs.runCommand "dsh-config-mcp" { } ''
-        mkdir -p "$out"
-        cp ${./config/mcp/package.json} "$out/package.json"
-        cp ${./config/mcp/cordis.patch.yml} "$out/cordis.patch.yml"
-      '';
-
-      browserMcpBundle = pkgs.runCommand "dsh-config-mcp-browser" { } ''
-        mkdir -p "$out"
-        cp ${./config/mcp-browser/package.json} "$out/package.json"
-        cp ${./config/mcp-browser/cordis.patch.yml} "$out/cordis.patch.yml"
-      '';
-
-      animeLogMcpBundle = pkgs.runCommand "dsh-config-mcp-anime-log" { } ''
-        mkdir -p "$out"
-        cp ${./config/mcp-anime-log/package.json} "$out/package.json"
-        cp ${./config/mcp-anime-log/cordis.patch.yml} "$out/cordis.patch.yml"
-      '';
-
       agentsAnywhereBridge = import ./_agents-anywhere.nix { inherit inputs pkgs; };
 
       skillSources = lib.mapAttrsToList (
@@ -44,10 +26,15 @@ in
         inputs.dsh-profile-nix.lib.mkDsh {
           inherit pkgs;
           dsh = inputs.llm-agents.packages.${pkgs.system}.dsh;
-          # mkDsh の既定は 8080 だが、dsh の web 既定は 3080 なので合わせる。
-          webPort = 3080;
+          agentsMd = ./AGENTS.md;
+          mcpServers = {
+            exa = {
+              url = "https://mcp.exa.ai/mcp";
+              headers."x-api-key" = "\${credential:EXA_API_KEY}";
+            };
+          };
           skills = [ ../skills ] ++ skillSources;
-          plugins = plugins.listFor pkgs ++ [ mcpBundle ];
+          plugins = plugins.listFor pkgs;
           inherit profiles;
         };
 
@@ -59,11 +46,15 @@ in
         web = { };
         sandbox = {
           from = "web";
-          plugins = [
-            agentsAnywhereBridge
-            browserMcpBundle
-            animeLogMcpBundle
-          ];
+          plugins = [ agentsAnywhereBridge ];
+          mcpServers = {
+            browser = {
+              url = "http://127.0.0.1:3000/mcp";
+            };
+            anime-log = {
+              url = "http://127.0.0.1:8000/mcp";
+            };
+          };
         };
       };
     in
@@ -103,9 +94,6 @@ in
               self.packages.${pkgs.system}.dsh
           )
         ];
-
-        # dsh は $DSH_HOME/AGENTS.md を全セッション共通の指示として読む。
-        home.file.".dsh/AGENTS.md".source = ./AGENTS.md;
       };
     };
 }

@@ -134,11 +134,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793019081,
-        "narHash": "sha256-VHFTp9IxiOBuyzVVSGFoJ0x8GZnhGnqmUTDWogXZwxY=",
+        "lastModified": 1796797372,
+        "narHash": "sha256-pejgMSrIeqwBUfLWUTE46+DzRE3GjQIiK867Cff7d9U=",
         "owner": "boxfish-jp",
         "repo": "dsh-profile-nix",
-        "rev": "1891bd4e9474ae304b6bdf559f70687460374f8e",
+        "rev": "3965bd120b198e2ba41b7e194e018d49390c05d6",
         "type": "github"
       },
       "original": {

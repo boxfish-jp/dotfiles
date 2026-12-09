@@ -76,27 +76,6 @@
               || printf 'dsh-web: Discord notification failed\n' >&2
           }
 
-          publish_url() {
-            local printed_url=$1
-            local rest authority port token url
-            rest=''${printed_url#*://}
-            authority=''${rest%%/*}
-            port=''${authority##*:}
-            token=''${printed_url#*token=}
-            token=''${token%%&*}
-            case "$port" in
-              *[!0-9]*) port="" ;;
-            esac
-            if [ -z "$port" ] || [ -z "$token" ] || [ "$token" = "$printed_url" ]; then
-              printf 'dsh-web: cannot build the access URL from %s\n' "$printed_url" >&2
-              return 0
-            fi
-            url="http://$host:$port/?token=$token"
-            ( umask 077; printf '%s\n' "$url" > "$url_file.tmp" )
-            mv "$url_file.tmp" "$url_file"
-            notify_discord "$url" || true
-          }
-
           trusted=(--trusted-host "$host")
           ${extraTrustedHosts}
 
@@ -107,12 +86,9 @@
             > >(
               while IFS= read -r line; do
                 printf '%s\n' "$line"
-                case "$line" in
-                  "dsh web: http"*)
-                    printed=''${line#dsh web: }
-                    publish_url "''${printed%% *}"
-                    ;;
-                esac
+                if url=$(printf '%s\n' "$line" | ${lib.getExe' dsh "dsh-web-url"} --host "$host" --output "$url_file"); then
+                  notify_discord "$url" || true
+                fi
               done
             )
         '';
