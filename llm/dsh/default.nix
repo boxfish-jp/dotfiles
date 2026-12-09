@@ -23,7 +23,7 @@ in
 
       mkDsh =
         profiles:
-        inputs.dsh-profile-nix.lib.mkDsh {
+        inputs.mkdsh-nix.lib.mkDsh {
           inherit pkgs;
           dsh = inputs.llm-agents.packages.${pkgs.system}.dsh;
           agentsMd = ./AGENTS.md;

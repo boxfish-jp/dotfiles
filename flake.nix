@@ -19,8 +19,8 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     llm-agents.url = "github:numtide/llm-agents.nix";
-    dsh-profile-nix = {
-      url = "github:boxfish-jp/dsh-profile-nix";
+    mkdsh-nix = {
+      url = "github:boxfish-jp/mkdsh-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-node-build = {

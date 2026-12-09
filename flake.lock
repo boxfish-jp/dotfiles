@@ -127,26 +127,6 @@
         "type": "github"
       }
     },
-    "dsh-profile-nix": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796797372,
-        "narHash": "sha256-pejgMSrIeqwBUfLWUTE46+DzRE3GjQIiK867Cff7d9U=",
-        "owner": "boxfish-jp",
-        "repo": "dsh-profile-nix",
-        "rev": "3965bd120b198e2ba41b7e194e018d49390c05d6",
-        "type": "github"
-      },
-      "original": {
-        "owner": "boxfish-jp",
-        "repo": "dsh-profile-nix",
-        "type": "github"
-      }
-    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -388,6 +368,26 @@
         "type": "github"
       }
     },
+    "mkdsh-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796815285,
+        "narHash": "sha256-3Ohi7rW5HHaf1tMYKlAKf3GQJlrriNF8DG/n9LmoReo=",
+        "owner": "boxfish-jp",
+        "repo": "mkdsh-nix",
+        "rev": "b03184e9707f8ec4e5633c8dc3fdaacbcc40ffc5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boxfish-jp",
+        "repo": "mkdsh-nix",
+        "type": "github"
+      }
+    },
     "nix-flatpak": {
       "locked": {
         "lastModified": 1790428548,
@@ -620,12 +620,12 @@
         "bootvine": "bootvine",
         "browser-chan": "browser-chan",
         "dsh-opencode-go": "dsh-opencode-go",
-        "dsh-profile-nix": "dsh-profile-nix",
         "flake-parts": "flake-parts_2",
         "fuguo-api": "fuguo-api",
         "home-manager": "home-manager",
         "imozuru-dsh": "imozuru-dsh",
         "llm-agents": "llm-agents",
+        "mkdsh-nix": "mkdsh-nix",
         "nix-flatpak": "nix-flatpak",
         "nix-node-build": "nix-node-build",
         "nixpkgs": "nixpkgs_3",
