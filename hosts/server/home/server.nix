@@ -57,7 +57,8 @@
 
       services.home-reporter = {
         enable = true;
-        environmentFile = "${config.home.homeDirectory}/.config/home-reporter/.env";
+        apiUrl = "https://api.fuguo.animeini.com";
+        privateKeyFile = "${config.home.homeDirectory}/.config/home-reporter/home-reporter.key";
         streamingKitHubUrl = "http://192.168.68.16:8888";
       };
 

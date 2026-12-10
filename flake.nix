@@ -69,6 +69,7 @@
     fuguo-api = {
       url = "github:boxfish-jp/fuguo-api";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nix-node-build.follows = "nix-node-build";
     };
 
     noctalia = {
