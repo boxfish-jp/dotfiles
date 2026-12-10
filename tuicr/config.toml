@@ -1,0 +1,55 @@
+appearance = "system"
+diff_view = "unified"
+commit_order = "descending"
+initial_commit_selection = "all"
+ignore_whitespace = false
+include_untracked = true
+show_file_list = true
+minimal_ui = false
+file_list_position = "left"
+compact_folders = false
+show_pr_checks = false
+show_pr_comments = true
+pr_comments_visibility = "unresolved"
+show_commits = true
+show_reviewed = true
+mouse = true
+mouse_scroll_lines = 3
+leader = ";"
+comment_vim = false
+q_quits = false
+comment_tab_width = 4
+wrap = true
+wrap_style = "flow"
+relative_line_numbers = false
+word_diff = true
+cursor_line = true
+search_highlight = true
+transparent_background = true
+scroll_offset = 0
+hunk_jump_align = "visible"
+no_update_check = false
+review_watch_interval_ms = 1000
+diff_watch_interval_ms = 0
+single_file_view = false
+username = "user"
+backend = "libgit2"
+export_legend = true
+
+[forge]
+comment_type_prefix = true
+comment_type_format = "[{LABEL}] "
+
+[export]
+intro = "I reviewed your code and have the following comments. Please address them."
+scope_line = true
+pr_metadata = true
+comments_header = "## Local tuicr Comments"
+remote_comments_header = "## Existing GitHub Comments"
+legend = true
+session_header = true
+code_context = false
+
+[generated]
+collapse = true
+count = true

@@ -19,6 +19,7 @@
       self.homeModules.spotify
       self.homeModules.discord
       self.homeModules.other_cli
+      self.homeModules.tuicr
       self.homeModules.other_gui
     ];
 

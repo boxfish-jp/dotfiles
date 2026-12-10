@@ -17,6 +17,7 @@
       self.homeModules.btop
       self.homeModules.spotify
       self.homeModules.other_cli
+      self.homeModules.tuicr
       self.homeModules.other_gui
       self.homeModules.obs
       self.homeModules.streaming
