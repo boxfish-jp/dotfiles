@@ -16,7 +16,6 @@
         ncdu
         jq
         yq
-        tuicr
       ];
     }
 
