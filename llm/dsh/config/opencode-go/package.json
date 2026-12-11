@@ -1,0 +1,10 @@
+{
+  "name": "@local/opencode-go-config",
+  "version": "0.0.0",
+  "private": true,
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
