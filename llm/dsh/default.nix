@@ -21,6 +21,10 @@ in
         ''
       ) dshSkillSources;
 
+      opencodeGoConfig = pkgs.runCommand "dsh-opencode-go-config" { } ''
+        cp -r ${./config/opencode-go} "$out"
+      '';
+
       mkDsh =
         profiles:
         inputs.mkdsh-nix.lib.mkDsh {
@@ -34,7 +38,7 @@ in
             };
           };
           skills = [ ../skills ] ++ skillSources;
-          plugins = plugins.listFor pkgs;
+          plugins = plugins.listFor pkgs ++ [ opencodeGoConfig ];
           inherit profiles;
         };
 

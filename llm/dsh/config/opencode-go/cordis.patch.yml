@@ -1,0 +1,5 @@
+- insert:
+    - id: opencode-go
+      name: dsh-opencode-go
+      config:
+        showSidebarQuota: false

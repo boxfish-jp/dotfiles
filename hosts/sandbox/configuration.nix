@@ -32,6 +32,7 @@
       };
 
       tailscale.enable = true;
+      tailscale.operatorUser = "sandbox";
 
       services.agents_anywhere = {
         enable = true;

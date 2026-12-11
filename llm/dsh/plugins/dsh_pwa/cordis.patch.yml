@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh_pwa
+      name: "@local/dsh_pwa"
+      config: {}
+- id: connection
+  config:
+    trustedHosts: !!js ctx.webStartup.trustedHosts
+    cookieMaxAgeDays: 365
