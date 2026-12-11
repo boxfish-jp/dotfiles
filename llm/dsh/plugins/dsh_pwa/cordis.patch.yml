@@ -1,6 +1,6 @@
 - insert:
     - id: dsh_pwa
-      name: '@local/dsh_pwa'
+      name: "@local/dsh_pwa"
       config: {}
 - id: connection
   config:

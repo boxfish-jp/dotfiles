@@ -221,32 +221,39 @@
             RemainAfterExit = true;
             Restart = "on-failure";
             RestartSec = "5s";
-            ExecStart = lib.getExe (pkgs.writeShellApplication {
-              name = "dsh-web-tailscale-serve";
-              runtimeInputs = [ pkgs.coreutils ];
-              text = ''
-                tailscale_bin=${lib.getExe pkgs.tailscale}
-                ${if cfg.host == null then ''
-                  host=""
-                  for ((attempt = 0; attempt < 30; attempt++)); do
-                    host=$("$tailscale_bin" ip -4 2>/dev/null | head -n 1 || true)
-                    if [ -n "$host" ]; then
-                      break
-                    fi
-                    sleep 1
-                  done
-                  if [ -z "$host" ]; then
-                    printf 'dsh-web-tailscale-serve: no Tailscale IPv4 address; refusing to start\n' >&2
-                    exit 1
-                  fi
-                '' else ''
-                  host=${lib.escapeShellArg cfg.host}
-                ''}
-                exec "$tailscale_bin" serve --bg \
-                  --https=${toString cfg.servePort} \
-                  "http://$host:${toString cfg.port}"
-              '';
-            });
+            ExecStart = lib.getExe (
+              pkgs.writeShellApplication {
+                name = "dsh-web-tailscale-serve";
+                runtimeInputs = [ pkgs.coreutils ];
+                text = ''
+                  tailscale_bin=${lib.getExe pkgs.tailscale}
+                  ${
+                    if cfg.host == null then
+                      ''
+                        host=""
+                        for ((attempt = 0; attempt < 30; attempt++)); do
+                          host=$("$tailscale_bin" ip -4 2>/dev/null | head -n 1 || true)
+                          if [ -n "$host" ]; then
+                            break
+                          fi
+                          sleep 1
+                        done
+                        if [ -z "$host" ]; then
+                          printf 'dsh-web-tailscale-serve: no Tailscale IPv4 address; refusing to start\n' >&2
+                          exit 1
+                        fi
+                      ''
+                    else
+                      ''
+                        host=${lib.escapeShellArg cfg.host}
+                      ''
+                  }
+                  exec "$tailscale_bin" serve --bg \
+                    --https=${toString cfg.servePort} \
+                    "http://$host:${toString cfg.port}"
+                '';
+              }
+            );
             ExecStop = "-${lib.getExe pkgs.tailscale} serve --https=${toString cfg.servePort} off";
           };
           Install.WantedBy = [ "default.target" ];

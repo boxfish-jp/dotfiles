@@ -2,20 +2,23 @@ import { decodeBase64Url } from "./base64url.js";
 import {
   createWebPushSender,
   generateVapid,
-  resolveVapidSubject,
   type PushPayload,
   type PushSender,
   type PushSubscriptionRecord,
+  resolveVapidSubject,
   type VapidKeys,
 } from "./push.js";
+import { serviceWorkerSource } from "./service_worker.js";
 import {
   buildSessionCookie,
   decodeCanonicalSecret,
   requestAudience,
   SESSION_COOKIE_RENEW_WINDOW_MS,
 } from "./session_cookie.js";
-import { serviceWorkerSource } from "./service_worker.js";
-import { createSubagentRunTracker, type TrackableAgent } from "./subagent_runs.js";
+import {
+  createSubagentRunTracker,
+  type TrackableAgent,
+} from "./subagent_runs.js";
 
 type CredentialRecord = {
   readonly kind: string;
@@ -25,7 +28,9 @@ type CredentialRecord = {
 type Credentials = {
   modifyRecord(
     key: string,
-    mutate: (current: CredentialRecord | undefined) => Promise<CredentialRecord | undefined>,
+    mutate: (
+      current: CredentialRecord | undefined,
+    ) => Promise<CredentialRecord | undefined>,
   ): Promise<CredentialRecord | undefined>;
 };
 
@@ -83,20 +88,29 @@ type InjectedContext = {
     event: "session/event",
     listener: (session: SessionLike, event: SessionEventLike) => unknown,
   ): unknown;
-  on(event: "session/disposed", listener: (session: SessionLike) => void): unknown;
+  on(
+    event: "session/disposed",
+    listener: (session: SessionLike) => void,
+  ): unknown;
   on(
     event: "agent/created" | "agent/disposed",
     listener: (event: { readonly agent: TrackableAgent }) => unknown,
   ): unknown;
   on(
     event: "user-questions/request" | "approval/request",
-    listener: (request: unknown, next: () => Promise<unknown>) => Promise<unknown>,
+    listener: (
+      request: unknown,
+      next: () => Promise<unknown>,
+    ) => Promise<unknown>,
   ): unknown;
   effect(effect: () => unknown, name?: string): unknown;
 };
 
 type PluginContext = {
-  inject(services: readonly string[], callback: (ctx: InjectedContext) => void): void;
+  inject(
+    services: readonly string[],
+    callback: (ctx: InjectedContext) => void,
+  ): void;
 };
 
 const MAX_SUBSCRIPTIONS = 32;
@@ -115,49 +129,85 @@ const readRecordViaNoopMutate = (
 ): Promise<CredentialRecord | undefined> =>
   credentials.modifyRecord(key, async () => undefined);
 
-const parseVapid = (record: CredentialRecord | undefined): VapidKeys | undefined => {
-  if (record === undefined || record.kind !== "grant" || !isRecord(record.payload)) return undefined;
-  if (record.payload.version !== 1 || !isRecord(record.payload.privateJwk)) return undefined;
+const parseVapid = (
+  record: CredentialRecord | undefined,
+): VapidKeys | undefined => {
+  if (
+    record === undefined ||
+    record.kind !== "grant" ||
+    !isRecord(record.payload)
+  )
+    return undefined;
+  if (record.payload.version !== 1 || !isRecord(record.payload.privateJwk))
+    return undefined;
   const { d, x, y } = record.payload.privateJwk;
   const publicKey = record.payload.publicKey;
-  if (typeof d !== "string" || typeof x !== "string" || typeof y !== "string") return undefined;
+  if (typeof d !== "string" || typeof x !== "string" || typeof y !== "string")
+    return undefined;
   if (typeof publicKey !== "string" || publicKey === "") return undefined;
   return { publicKey, privateKey: d };
 };
 
 const ensureVapid = async (credentials: Credentials): Promise<VapidKeys> => {
-  const existing = parseVapid(await readRecordViaNoopMutate(credentials, VAPID_RECORD_KEY));
+  const existing = parseVapid(
+    await readRecordViaNoopMutate(credentials, VAPID_RECORD_KEY),
+  );
   if (existing !== undefined) return existing;
   const generated = generateVapid();
-  const record = await credentials.modifyRecord(VAPID_RECORD_KEY, async (current) =>
-    parseVapid(current) !== undefined
-      ? undefined
-      : {
-          kind: "grant",
-          payload: { version: 1, privateJwk: generated.privateJwk, publicKey: generated.publicKey },
-        });
+  const record = await credentials.modifyRecord(
+    VAPID_RECORD_KEY,
+    async (current) =>
+      parseVapid(current) !== undefined
+        ? undefined
+        : {
+            kind: "grant",
+            payload: {
+              version: 1,
+              privateJwk: generated.privateJwk,
+              publicKey: generated.publicKey,
+            },
+          },
+  );
   const parsed = parseVapid(record);
-  if (parsed === undefined) throw new Error("dsh-pwa: vapid record was not created");
+  if (parsed === undefined)
+    throw new Error("dsh-pwa: vapid record was not created");
   return parsed;
 };
 
-const parseSubscriptions = (record: CredentialRecord | undefined): PushSubscriptionRecord[] => {
-  if (record === undefined || record.kind !== "grant" || !isRecord(record.payload)) return [];
-  if (record.payload.version !== 1 || !Array.isArray(record.payload.subscriptions)) return [];
-  return record.payload.subscriptions.filter((entry): entry is PushSubscriptionRecord =>
-    isRecord(entry)
-    && typeof entry.endpoint === "string"
-    && isRecord(entry.keys)
-    && typeof entry.keys.p256dh === "string"
-    && typeof entry.keys.auth === "string");
+const parseSubscriptions = (
+  record: CredentialRecord | undefined,
+): PushSubscriptionRecord[] => {
+  if (
+    record === undefined ||
+    record.kind !== "grant" ||
+    !isRecord(record.payload)
+  )
+    return [];
+  if (
+    record.payload.version !== 1 ||
+    !Array.isArray(record.payload.subscriptions)
+  )
+    return [];
+  return record.payload.subscriptions.filter(
+    (entry): entry is PushSubscriptionRecord =>
+      isRecord(entry) &&
+      typeof entry.endpoint === "string" &&
+      isRecord(entry.keys) &&
+      typeof entry.keys.p256dh === "string" &&
+      typeof entry.keys.auth === "string",
+  );
 };
 
-const subscriptionsPayload = (subscriptions: readonly PushSubscriptionRecord[]): CredentialRecord => ({
+const subscriptionsPayload = (
+  subscriptions: readonly PushSubscriptionRecord[],
+): CredentialRecord => ({
   kind: "grant",
   payload: { version: 1, subscriptions: [...subscriptions] },
 });
 
-const parseSubscriptionBody = (value: unknown): PushSubscriptionRecord | undefined => {
+const parseSubscriptionBody = (
+  value: unknown,
+): PushSubscriptionRecord | undefined => {
   if (!isRecord(value) || typeof value.endpoint !== "string") return undefined;
   if (value.endpoint.length > MAX_ENDPOINT_LENGTH) return undefined;
   let endpoint: URL;
@@ -168,9 +218,18 @@ const parseSubscriptionBody = (value: unknown): PushSubscriptionRecord | undefin
   }
   if (endpoint.protocol !== "https:") return undefined;
   if (!isRecord(value.keys)) return undefined;
-  if (typeof value.keys.p256dh !== "string" || typeof value.keys.auth !== "string") return undefined;
+  if (
+    typeof value.keys.p256dh !== "string" ||
+    typeof value.keys.auth !== "string"
+  )
+    return undefined;
   const p256dhBytes = decodeBase64Url(value.keys.p256dh);
-  if (p256dhBytes === undefined || p256dhBytes.byteLength !== 65 || p256dhBytes[0] !== 0x04) return undefined;
+  if (
+    p256dhBytes === undefined ||
+    p256dhBytes.byteLength !== 65 ||
+    p256dhBytes[0] !== 0x04
+  )
+    return undefined;
   if (decodeBase64Url(value.keys.auth)?.byteLength !== 16) return undefined;
   return {
     endpoint: value.endpoint,
@@ -178,8 +237,15 @@ const parseSubscriptionBody = (value: unknown): PushSubscriptionRecord | undefin
   };
 };
 
-const browserSessionSecret = (record: CredentialRecord | undefined): Buffer | undefined => {
-  if (record === undefined || record.kind !== "grant" || !isRecord(record.payload)) return undefined;
+const browserSessionSecret = (
+  record: CredentialRecord | undefined,
+): Buffer | undefined => {
+  if (
+    record === undefined ||
+    record.kind !== "grant" ||
+    !isRecord(record.payload)
+  )
+    return undefined;
   if (record.payload.version !== 1) return undefined;
   return decodeCanonicalSecret(record.payload.secret);
 };
@@ -196,7 +262,9 @@ const sessionIdOfRequest = (request: unknown): string | null => {
 const TURN_END_FALLBACK_BODY = "応答が完了しました。";
 const TURN_END_BODY_LIMIT = 120;
 
-const extractAssistantText = (content: readonly ContentBlockLike[] | undefined): string => {
+const extractAssistantText = (
+  content: readonly ContentBlockLike[] | undefined,
+): string => {
   if (content === undefined) return "";
   const texts: string[] = [];
   for (const block of content) {
@@ -253,11 +321,22 @@ export const createApply =
       const sender = makeSender(credentials, subject);
 
       const readSubscriptions = async (): Promise<PushSubscriptionRecord[]> =>
-        parseSubscriptions(await readRecordViaNoopMutate(credentials, SUBSCRIPTIONS_RECORD_KEY));
+        parseSubscriptions(
+          await readRecordViaNoopMutate(credentials, SUBSCRIPTIONS_RECORD_KEY),
+        );
 
-      const removeSubscriptions = async (endpoints: ReadonlySet<string>): Promise<void> => {
-        await credentials.modifyRecord(SUBSCRIPTIONS_RECORD_KEY, async (current) =>
-          subscriptionsPayload(parseSubscriptions(current).filter((s) => !endpoints.has(s.endpoint))));
+      const removeSubscriptions = async (
+        endpoints: ReadonlySet<string>,
+      ): Promise<void> => {
+        await credentials.modifyRecord(
+          SUBSCRIPTIONS_RECORD_KEY,
+          async (current) =>
+            subscriptionsPayload(
+              parseSubscriptions(current).filter(
+                (s) => !endpoints.has(s.endpoint),
+              ),
+            ),
+        );
       };
 
       const logWarn = (error: unknown): void => {
@@ -268,24 +347,39 @@ export const createApply =
       const sendToAll = async (
         payload: PushPayload,
       ): Promise<{ sent: number; removed: number }> => {
-        const subscriptions = await readSubscriptions().catch((error: unknown) => {
-          logWarn(error);
-          return [] as PushSubscriptionRecord[];
-        });
-        const statuses = await Promise.all(
-          subscriptions.map((subscription) => sender(subscription, payload).catch((error: unknown) => {
+        const subscriptions = await readSubscriptions().catch(
+          (error: unknown) => {
             logWarn(error);
-            return 0;
-          })),
+            return [] as PushSubscriptionRecord[];
+          },
+        );
+        const statuses = await Promise.all(
+          subscriptions.map((subscription) =>
+            sender(subscription, payload).catch((error: unknown) => {
+              logWarn(error);
+              return 0;
+            }),
+          ),
         );
         subscriptions.forEach((subscription, index) => {
           const status = statuses[index];
-          if (status !== undefined && !(status >= 200 && status < 300) && status !== 404 && status !== 410) {
-            logWarn(new Error(`dsh-pwa: push to ${subscription.endpoint} failed with status ${status}`));
+          if (
+            status !== undefined &&
+            !(status >= 200 && status < 300) &&
+            status !== 404 &&
+            status !== 410
+          ) {
+            logWarn(
+              new Error(
+                `dsh-pwa: push to ${subscription.endpoint} failed with status ${status}`,
+              ),
+            );
           }
         });
         const stale = subscriptions
-          .filter((_, index) => statuses[index] === 410 || statuses[index] === 404)
+          .filter(
+            (_, index) => statuses[index] === 410 || statuses[index] === 404,
+          )
           .map((subscription) => subscription.endpoint);
         if (stale.length > 0) {
           try {
@@ -294,21 +388,25 @@ export const createApply =
             logWarn(error);
           }
         }
-        const sent = statuses.filter((status) => status >= 200 && status < 300).length;
+        const sent = statuses.filter(
+          (status) => status >= 200 && status < 300,
+        ).length;
         return { sent, removed: stale.length };
       };
 
       injected.effect(
-        () => injected.webServer.register({
-          kind: "exact",
-          path: "/sw.js",
-          resource: async () => new Response(serviceWorkerSource, {
-            headers: {
-              "content-type": "text/javascript; charset=utf-8",
-              "cache-control": "no-cache",
-            },
+        () =>
+          injected.webServer.register({
+            kind: "exact",
+            path: "/sw.js",
+            resource: async () =>
+              new Response(serviceWorkerSource, {
+                headers: {
+                  "content-type": "text/javascript; charset=utf-8",
+                  "cache-control": "no-cache",
+                },
+              }),
           }),
-        }),
         "dsh-pwa: /sw.js route",
       );
 
@@ -333,25 +431,41 @@ export const createApply =
           const body = await request.json().catch(() => undefined);
           if (request.method === "DELETE") {
             if (!isRecord(body) || typeof body.endpoint !== "string") {
-              return Response.json({ error: "invalid subscription" }, { status: 400 });
+              return Response.json(
+                { error: "invalid subscription" },
+                { status: 400 },
+              );
             }
             await removeSubscriptions(new Set([body.endpoint]));
             return Response.json({ ok: true });
           }
           const subscription = parseSubscriptionBody(body);
           if (subscription === undefined) {
-            return Response.json({ error: "invalid subscription" }, { status: 400 });
+            return Response.json(
+              { error: "invalid subscription" },
+              { status: 400 },
+            );
           }
           const current = await readSubscriptions();
-          if (!current.some((s) => s.endpoint === subscription.endpoint)
-            && current.length >= MAX_SUBSCRIPTIONS) {
-            return Response.json({ error: "too many subscriptions" }, { status: 400 });
+          if (
+            !current.some((s) => s.endpoint === subscription.endpoint) &&
+            current.length >= MAX_SUBSCRIPTIONS
+          ) {
+            return Response.json(
+              { error: "too many subscriptions" },
+              { status: 400 },
+            );
           }
-          await credentials.modifyRecord(SUBSCRIPTIONS_RECORD_KEY, async (current) =>
-            subscriptionsPayload([
-              ...parseSubscriptions(current).filter((s) => s.endpoint !== subscription.endpoint),
-              subscription,
-            ]));
+          await credentials.modifyRecord(
+            SUBSCRIPTIONS_RECORD_KEY,
+            async (current) =>
+              subscriptionsPayload([
+                ...parseSubscriptions(current).filter(
+                  (s) => s.endpoint !== subscription.endpoint,
+                ),
+                subscription,
+              ]),
+          );
           return Response.json({ ok: true });
         },
       });
@@ -379,13 +493,22 @@ export const createApply =
         requestBody: "buffered",
         fetch: async (request) => {
           const secret = browserSessionSecret(
-            await readRecordViaNoopMutate(credentials, BROWSER_SESSION_RECORD_KEY),
+            await readRecordViaNoopMutate(
+              credentials,
+              BROWSER_SESSION_RECORD_KEY,
+            ),
           );
           if (secret === undefined) {
-            return Response.json({ error: "browser-session unavailable" }, { status: 501 });
+            return Response.json(
+              { error: "browser-session unavailable" },
+              { status: 501 },
+            );
           }
           const secure = injected.webServer.protocol === "https:";
-          const authority = requestAudience(request.headers.get("host") ?? undefined, secure);
+          const authority = requestAudience(
+            request.headers.get("host") ?? undefined,
+            secure,
+          );
           if (authority === undefined) {
             return Response.json({ error: "host required" }, { status: 501 });
           }
@@ -428,7 +551,9 @@ export const createApply =
         const pending = pendingBySession.get(session.id);
         pendingBySession.delete(session.id);
         if (tracker.hasActive(session.id)) return;
-        void sendToAll(turnEndedPayload(session.id, pending)).catch(() => undefined);
+        void sendToAll(turnEndedPayload(session.id, pending)).catch(
+          () => undefined,
+        );
       });
 
       injected.on("session/disposed", (session) => {
@@ -437,16 +562,21 @@ export const createApply =
       });
 
       injected.on("user-questions/request", (request, next) => {
-        void sendToAll(questionPayload(sessionIdOfRequest(request))).catch(() => undefined);
+        void sendToAll(questionPayload(sessionIdOfRequest(request))).catch(
+          () => undefined,
+        );
         return next();
       });
 
       injected.on("approval/request", (request, next) => {
-        void sendToAll(approvalPayload(sessionIdOfRequest(request))).catch(() => undefined);
+        void sendToAll(approvalPayload(sessionIdOfRequest(request))).catch(
+          () => undefined,
+        );
         return next();
       });
     });
   };
 
 export const apply = createApply((credentials, subject) =>
-  createWebPushSender(() => ensureVapid(credentials), subject));
+  createWebPushSender(() => ensureVapid(credentials), subject),
+);

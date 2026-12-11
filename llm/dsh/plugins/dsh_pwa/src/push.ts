@@ -56,17 +56,27 @@ const isValidVapidSubject = (value: string): boolean => {
 };
 
 export const resolveVapidSubject = (config: unknown): string => {
-  if (typeof config !== "object" || config === null) return DEFAULT_VAPID_SUBJECT;
-  const candidate = (config as { readonly vapidSubject?: unknown }).vapidSubject;
+  if (typeof config !== "object" || config === null)
+    return DEFAULT_VAPID_SUBJECT;
+  const candidate = (config as { readonly vapidSubject?: unknown })
+    .vapidSubject;
   return typeof candidate === "string" && isValidVapidSubject(candidate)
     ? candidate
     : DEFAULT_VAPID_SUBJECT;
 };
 
 export const generateVapid = (): GeneratedVapid => {
-  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const { privateKey } = generateKeyPairSync("ec", {
+    namedCurve: "prime256v1",
+  });
   const jwk = privateKey.export({ format: "jwk" });
-  if (jwk.kty === undefined || jwk.crv === undefined || jwk.x === undefined || jwk.y === undefined || jwk.d === undefined) {
+  if (
+    jwk.kty === undefined ||
+    jwk.crv === undefined ||
+    jwk.x === undefined ||
+    jwk.y === undefined ||
+    jwk.d === undefined
+  ) {
     throw new Error("dsh-pwa: ec key export is missing coordinates");
   }
   const point = Buffer.concat([

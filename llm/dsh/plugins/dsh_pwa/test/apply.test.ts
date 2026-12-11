@@ -5,10 +5,10 @@ import vm from "node:vm";
 import { createApply } from "../dist/index.js";
 import {
   DEFAULT_VAPID_SUBJECT,
-  resolveVapidSubject,
   type PushPayload,
   type PushSender,
   type PushSubscriptionRecord,
+  resolveVapidSubject,
 } from "../dist/push.js";
 import { serviceWorkerSource } from "../dist/service_worker.js";
 
@@ -17,16 +17,23 @@ type CredentialRecord = {
   payload?: unknown;
 };
 
-type Mutate = (current: CredentialRecord | undefined) => Promise<CredentialRecord | undefined>;
+type Mutate = (
+  current: CredentialRecord | undefined,
+) => Promise<CredentialRecord | undefined>;
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 class FakeCredentials {
   readonly records = new Map<string, CredentialRecord>();
 
-  modifyRecord = async (key: string, mutate: Mutate): Promise<CredentialRecord | undefined> => {
+  modifyRecord = async (
+    key: string,
+    mutate: Mutate,
+  ): Promise<CredentialRecord | undefined> => {
     const current = this.records.get(key);
-    const next = await mutate(current === undefined ? undefined : clone(current));
+    const next = await mutate(
+      current === undefined ? undefined : clone(current),
+    );
     if (next !== undefined) this.records.set(key, clone(next));
     const stored = this.records.get(key);
     return stored === undefined ? undefined : clone(stored);
@@ -38,7 +45,9 @@ type SentPush = {
   payload: PushPayload;
 };
 
-const createSender = (statusByEndpoint: ReadonlyMap<string, number> = new Map()) => {
+const createSender = (
+  statusByEndpoint: ReadonlyMap<string, number> = new Map(),
+) => {
   const calls: SentPush[] = [];
   const sender: PushSender = async (subscription, payload) => {
     calls.push({ subscription, payload });
@@ -79,16 +88,22 @@ const createHarness = (
   config?: unknown,
 ) => {
   const subjects: string[] = [];
-  const webRoutes = new Map<string, {
-    resource: (request: Request) => Promise<Response>;
-  }>();
+  const webRoutes = new Map<
+    string,
+    {
+      resource: (request: Request) => Promise<Response>;
+    }
+  >();
   const fetchRoutes = new Map<string, FetchRoute>();
   const listeners = new Map<string, Listener[]>();
   const injected = {
     protocol,
     webServer: {
       protocol,
-      register: (route: { path: string; resource: (request: Request) => Promise<Response> }) => {
+      register: (route: {
+        path: string;
+        resource: (request: Request) => Promise<Response>;
+      }) => {
         webRoutes.set(route.path, route);
         return () => {
           webRoutes.delete(route.path);
@@ -98,7 +113,8 @@ const createHarness = (
     connection: {
       fetch: {
         register: (route: FetchRoute) => {
-          if (fetchRoutes.has(route.path)) throw new Error(`duplicate route ${route.path}`);
+          if (fetchRoutes.has(route.path))
+            throw new Error(`duplicate route ${route.path}`);
           fetchRoutes.set(route.path, route);
           return () => {
             fetchRoutes.delete(route.path);
@@ -121,7 +137,10 @@ const createHarness = (
     },
   };
   const ctx = {
-    inject: (_services: readonly string[], callback: (injectedCtx: typeof injected) => void) => {
+    inject: (
+      _services: readonly string[],
+      callback: (injectedCtx: typeof injected) => void,
+    ) => {
       callback(injected);
     },
   };
@@ -130,24 +149,36 @@ const createHarness = (
     return sender;
   })(ctx as never, config);
   const emit = async (event: string, ...args: unknown[]): Promise<unknown[]> =>
-    Promise.all((listeners.get(event) ?? []).map((listener) =>
-      (listener as (...a: unknown[]) => unknown)(...args)));
-  const callFetch = async (path: string, request: Request): Promise<Response> => {
+    Promise.all(
+      (listeners.get(event) ?? []).map((listener) =>
+        (listener as (...a: unknown[]) => unknown)(...args),
+      ),
+    );
+  const callFetch = async (
+    path: string,
+    request: Request,
+  ): Promise<Response> => {
     const route = fetchRoutes.get(path);
     assert.ok(route !== undefined, `missing fetch route ${path}`);
-    assert.ok(route.methods.includes(request.method), `${request.method} not allowed on ${path}`);
+    assert.ok(
+      route.methods.includes(request.method),
+      `${request.method} not allowed on ${path}`,
+    );
     return route.fetch(request);
   };
   return { webRoutes, fetchRoutes, listeners, emit, callFetch, subjects };
 };
 
 const flush = async (): Promise<void> => {
-  for (let i = 0; i < 30; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  for (let i = 0; i < 30; i += 1)
+    await new Promise((resolve) => setImmediate(resolve));
 };
 
 const ENDPOINT = "https://push.example.com/subscriptions/abc";
 const KEYS = {
-  p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 3)]).toString("base64url"),
+  p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 3)]).toString(
+    "base64url",
+  ),
   auth: Buffer.alloc(16, 4).toString("base64url"),
 };
 
@@ -158,7 +189,9 @@ const postJson = (url: string, body: unknown, method = "POST"): Request =>
     body: JSON.stringify(body),
   });
 
-const storedSubscriptions = (credentials: FakeCredentials): PushSubscriptionRecord[] => {
+const storedSubscriptions = (
+  credentials: FakeCredentials,
+): PushSubscriptionRecord[] => {
   const record = credentials.records.get("dsh-pwa/subscriptions");
   assert.ok(record !== undefined, "subscriptions record exists");
   const payload = record.payload as { subscriptions: PushSubscriptionRecord[] };
@@ -172,7 +205,10 @@ const seedSubscription = async (
 ): Promise<Response> =>
   harness.callFetch(
     "/api/pwa/subscriptions",
-    postJson("https://example.ts.net/api/pwa/subscriptions", { endpoint, keys }),
+    postJson("https://example.ts.net/api/pwa/subscriptions", {
+      endpoint,
+      keys,
+    }),
   );
 
 describe("service worker route", () => {
@@ -180,8 +216,13 @@ describe("service worker route", () => {
     const harness = createHarness(new FakeCredentials(), createSender().sender);
     const route = harness.webRoutes.get("/sw.js");
     assert.ok(route !== undefined);
-    const response = await route.resource(new Request("https://example.ts.net/sw.js"));
-    assert.equal(response.headers.get("content-type"), "text/javascript; charset=utf-8");
+    const response = await route.resource(
+      new Request("https://example.ts.net/sw.js"),
+    );
+    assert.equal(
+      response.headers.get("content-type"),
+      "text/javascript; charset=utf-8",
+    );
     assert.equal(response.headers.get("cache-control"), "no-cache");
     const body = await response.text();
     assert.ok(body.includes("addEventListener('push'"));
@@ -197,7 +238,7 @@ describe("vapid public key", () => {
       "/api/pwa/vapid-public",
       new Request("https://example.ts.net/api/pwa/vapid-public"),
     );
-    const body1 = await response1.json() as { publicKey: string };
+    const body1 = (await response1.json()) as { publicKey: string };
     assert.equal(typeof body1.publicKey, "string");
     assert.ok(body1.publicKey.length > 40);
     const second = createHarness(credentials, createSender().sender);
@@ -205,7 +246,7 @@ describe("vapid public key", () => {
       "/api/pwa/vapid-public",
       new Request("https://example.ts.net/api/pwa/vapid-public"),
     );
-    const body2 = await response2.json() as { publicKey: string };
+    const body2 = (await response2.json()) as { publicKey: string };
     assert.equal(body2.publicKey, body1.publicKey);
     assert.ok(credentials.records.has("dsh-pwa/vapid"));
   });
@@ -216,7 +257,9 @@ describe("vapid subject", () => {
     const harness = createHarness(new FakeCredentials(), createSender().sender);
     assert.equal(harness.subjects[0], DEFAULT_VAPID_SUBJECT);
     assert.ok(DEFAULT_VAPID_SUBJECT.startsWith("mailto:"));
-    assert.ok(DEFAULT_VAPID_SUBJECT.slice("mailto:dsh-pwa@".length).includes("."));
+    assert.ok(
+      DEFAULT_VAPID_SUBJECT.slice("mailto:dsh-pwa@".length).includes("."),
+    );
     assert.equal(resolveVapidSubject(undefined), DEFAULT_VAPID_SUBJECT);
     assert.equal(resolveVapidSubject({}), DEFAULT_VAPID_SUBJECT);
   });
@@ -229,13 +272,25 @@ describe("vapid subject", () => {
       { vapidSubject: "mailto:me@example.com" },
     );
     assert.equal(harness.subjects[0], "mailto:me@example.com");
-    assert.equal(resolveVapidSubject({ vapidSubject: "https://example.com/contact" }), "https://example.com/contact");
+    assert.equal(
+      resolveVapidSubject({ vapidSubject: "https://example.com/contact" }),
+      "https://example.com/contact",
+    );
   });
 
   test("ドットを含まない・不正な subject は既定値に倒れる", () => {
-    assert.equal(resolveVapidSubject({ vapidSubject: "mailto:dsh-pwa@localhost" }), DEFAULT_VAPID_SUBJECT);
-    assert.equal(resolveVapidSubject({ vapidSubject: "not-a-subject" }), DEFAULT_VAPID_SUBJECT);
-    assert.equal(resolveVapidSubject({ vapidSubject: 42 }), DEFAULT_VAPID_SUBJECT);
+    assert.equal(
+      resolveVapidSubject({ vapidSubject: "mailto:dsh-pwa@localhost" }),
+      DEFAULT_VAPID_SUBJECT,
+    );
+    assert.equal(
+      resolveVapidSubject({ vapidSubject: "not-a-subject" }),
+      DEFAULT_VAPID_SUBJECT,
+    );
+    assert.equal(
+      resolveVapidSubject({ vapidSubject: 42 }),
+      DEFAULT_VAPID_SUBJECT,
+    );
     const harness = createHarness(
       new FakeCredentials(),
       createSender().sender,
@@ -254,15 +309,26 @@ describe("subscriptions", () => {
     assert.equal(created.status, 200);
     assert.equal(storedSubscriptions(credentials).length, 1);
     await seedSubscription(harness, ENDPOINT, {
-      p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 9)]).toString("base64url"),
+      p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 9)]).toString(
+        "base64url",
+      ),
       auth: Buffer.alloc(16, 8).toString("base64url"),
     });
     const subscriptions = storedSubscriptions(credentials);
     assert.equal(subscriptions.length, 1);
-    assert.equal(subscriptions[0]?.keys.p256dh, Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 9)]).toString("base64url"));
+    assert.equal(
+      subscriptions[0]?.keys.p256dh,
+      Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 9)]).toString(
+        "base64url",
+      ),
+    );
     const removed = await harness.callFetch(
       "/api/pwa/subscriptions",
-      postJson("https://example.ts.net/api/pwa/subscriptions", { endpoint: ENDPOINT }, "DELETE"),
+      postJson(
+        "https://example.ts.net/api/pwa/subscriptions",
+        { endpoint: ENDPOINT },
+        "DELETE",
+      ),
     );
     assert.equal(removed.status, 200);
     assert.equal(storedSubscriptions(credentials).length, 0);
@@ -271,28 +337,84 @@ describe("subscriptions", () => {
   test("不正な購読は 400", async () => {
     const harness = createHarness(new FakeCredentials(), createSender().sender);
     const url = "https://example.ts.net/api/pwa/subscriptions";
-    assert.equal((await harness.callFetch("/api/pwa/subscriptions",
-      postJson(url, { endpoint: "http://x", keys: KEYS }))).status, 400);
-    assert.equal((await harness.callFetch("/api/pwa/subscriptions",
-      postJson(url, { endpoint: ENDPOINT, keys: { p256dh: "cH256dh", auth: KEYS.auth } }))).status, 400);
-    assert.equal((await harness.callFetch("/api/pwa/subscriptions",
-      postJson(url, { endpoint: ENDPOINT, keys: { p256dh: KEYS.p256dh, auth: "YXV0aA" } }))).status, 400);
-    assert.equal((await harness.callFetch("/api/pwa/subscriptions",
-      postJson(url, { endpoint: ENDPOINT, keys: { p256dh: Buffer.alloc(65, 3).toString("base64url"), auth: KEYS.auth } }))).status, 400);
-    assert.equal((await harness.callFetch("/api/pwa/subscriptions",
-      postJson(url, { endpoint: "not a url", keys: KEYS }))).status, 400);
+    assert.equal(
+      (
+        await harness.callFetch(
+          "/api/pwa/subscriptions",
+          postJson(url, { endpoint: "http://x", keys: KEYS }),
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await harness.callFetch(
+          "/api/pwa/subscriptions",
+          postJson(url, {
+            endpoint: ENDPOINT,
+            keys: { p256dh: "cH256dh", auth: KEYS.auth },
+          }),
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await harness.callFetch(
+          "/api/pwa/subscriptions",
+          postJson(url, {
+            endpoint: ENDPOINT,
+            keys: { p256dh: KEYS.p256dh, auth: "YXV0aA" },
+          }),
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await harness.callFetch(
+          "/api/pwa/subscriptions",
+          postJson(url, {
+            endpoint: ENDPOINT,
+            keys: {
+              p256dh: Buffer.alloc(65, 3).toString("base64url"),
+              auth: KEYS.auth,
+            },
+          }),
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await harness.callFetch(
+          "/api/pwa/subscriptions",
+          postJson(url, { endpoint: "not a url", keys: KEYS }),
+        )
+      ).status,
+      400,
+    );
   });
 
   test("購読件数の上限を超えた新規登録は 400", async () => {
     const credentials = new FakeCredentials();
     const harness = createHarness(credentials, createSender().sender);
     for (let i = 0; i < 32; i += 1) {
-      const response = await seedSubscription(harness, `https://push.example.com/sub/${i}`);
+      const response = await seedSubscription(
+        harness,
+        `https://push.example.com/sub/${i}`,
+      );
       assert.equal(response.status, 200);
     }
-    const overflow = await seedSubscription(harness, "https://push.example.com/sub/overflow");
+    const overflow = await seedSubscription(
+      harness,
+      "https://push.example.com/sub/overflow",
+    );
     assert.equal(overflow.status, 400);
-    const again = await seedSubscription(harness, "https://push.example.com/sub/0");
+    const again = await seedSubscription(
+      harness,
+      "https://push.example.com/sub/0",
+    );
     assert.equal(again.status, 200);
     assert.equal(storedSubscriptions(credentials).length, 32);
   });
@@ -306,7 +428,7 @@ describe("subscriptions", () => {
       "/api/pwa/test",
       new Request("https://example.ts.net/api/pwa/test", { method: "POST" }),
     );
-    const body = await response.json() as { sent: number; removed: number };
+    const body = (await response.json()) as { sent: number; removed: number };
     assert.equal(body.removed, 1);
     assert.equal(body.sent, 0);
     assert.equal(storedSubscriptions(credentials).length, 0);
@@ -316,7 +438,10 @@ describe("subscriptions", () => {
     const credentials = new FakeCredentials();
     const other = "https://push.example.com/subscriptions/other";
     const failing = "https://push.example.com/subscriptions/failing";
-    const statuses = new Map<string, number>([[other, 404], [failing, 500]]);
+    const statuses = new Map<string, number>([
+      [other, 404],
+      [failing, 500],
+    ]);
     const harness = createHarness(credentials, createSender(statuses).sender);
     await seedSubscription(harness);
     await seedSubscription(harness, other);
@@ -325,7 +450,7 @@ describe("subscriptions", () => {
       "/api/pwa/test",
       new Request("https://example.ts.net/api/pwa/test", { method: "POST" }),
     );
-    const body = await response.json() as { sent: number; removed: number };
+    const body = (await response.json()) as { sent: number; removed: number };
     assert.equal(body.sent, 1);
     assert.equal(body.removed, 1);
     const remaining = storedSubscriptions(credentials).map((s) => s.endpoint);
@@ -339,7 +464,11 @@ describe("notifications events", () => {
     const fake = createSender();
     const harness = createHarness(credentials, fake.sender);
     await seedSubscription(harness);
-    await harness.emit("session/event", { id: "s1", header: {} }, { type: "turn/end" });
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      { type: "turn/end" },
+    );
     await flush();
     assert.equal(fake.calls.length, 1);
     assert.equal(fake.calls[0]?.payload.kind, "turn-end");
@@ -360,14 +489,24 @@ describe("notifications events", () => {
     const fake = createSender();
     const harness = createHarness(credentials, fake.sender);
     await seedSubscription(harness);
-    await harness.emit("session/event", { id: "s1", header: {} }, {
-      type: "assistant/message",
-      data: {
-        turn: 1,
-        message: { content: [{ type: "text", text: "行1\n行2  複数   空白" }] },
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      {
+        type: "assistant/message",
+        data: {
+          turn: 1,
+          message: {
+            content: [{ type: "text", text: "行1\n行2  複数   空白" }],
+          },
+        },
       },
-    });
-    await harness.emit("session/event", { id: "s1", header: {} }, { type: "turn/end" });
+    );
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      { type: "turn/end" },
+    );
     await flush();
     assert.equal(fake.calls.length, 1);
     assert.equal(fake.calls[0]?.payload.body, "行1 行2 複数 空白");
@@ -378,14 +517,22 @@ describe("notifications events", () => {
     const fake = createSender();
     const harness = createHarness(credentials, fake.sender);
     await seedSubscription(harness);
-    await harness.emit("session/event", { id: "s1", header: {} }, {
-      type: "assistant/message",
-      data: {
-        turn: 1,
-        message: { content: [{ type: "text", text: "あ".repeat(200) }] },
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      {
+        type: "assistant/message",
+        data: {
+          turn: 1,
+          message: { content: [{ type: "text", text: "あ".repeat(200) }] },
+        },
       },
-    });
-    await harness.emit("session/event", { id: "s1", header: {} }, { type: "turn/end" });
+    );
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      { type: "turn/end" },
+    );
     await flush();
     assert.equal(fake.calls.length, 1);
     assert.equal(fake.calls[0]?.payload.body, `${"あ".repeat(120)}…`);
@@ -399,25 +546,41 @@ describe("notifications events", () => {
     const rootAgent = createFakeAgent("s1");
     await harness.emit("agent/created", { agent: rootAgent.agent });
     rootAgent.fire("subagent/start", "run-1");
-    await harness.emit("session/event", { id: "s1", header: {} }, {
-      type: "assistant/message",
-      data: {
-        turn: 1,
-        message: { content: [{ type: "text", text: "途中の文" }] },
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      {
+        type: "assistant/message",
+        data: {
+          turn: 1,
+          message: { content: [{ type: "text", text: "途中の文" }] },
+        },
       },
-    });
-    await harness.emit("session/event", { id: "s1", header: {} }, { type: "turn/end" });
+    );
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      { type: "turn/end" },
+    );
     await flush();
     assert.equal(fake.calls.length, 0);
     rootAgent.fire("subagent/end", "run-1");
-    await harness.emit("session/event", { id: "s1", header: {} }, {
-      type: "assistant/message",
-      data: {
-        turn: 2,
-        message: { content: [{ type: "text", text: "最終文" }] },
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      {
+        type: "assistant/message",
+        data: {
+          turn: 2,
+          message: { content: [{ type: "text", text: "最終文" }] },
+        },
       },
-    });
-    await harness.emit("session/event", { id: "s1", header: {} }, { type: "turn/end" });
+    );
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      { type: "turn/end" },
+    );
     await flush();
     assert.equal(fake.calls.length, 1);
     assert.equal(fake.calls[0]?.payload.body, "最終文");
@@ -429,12 +592,16 @@ describe("notifications events", () => {
     const harness = createHarness(credentials, fake.sender);
     await seedSubscription(harness);
     let nextCalls = 0;
-    const results = await harness.emit("user-questions/request", {
-      agent: { session: { id: "s2" } },
-    }, async () => {
-      nextCalls += 1;
-      return "answered";
-    });
+    const results = await harness.emit(
+      "user-questions/request",
+      {
+        agent: { session: { id: "s2" } },
+      },
+      async () => {
+        nextCalls += 1;
+        return "answered";
+      },
+    );
     assert.equal(nextCalls, 1);
     assert.deepEqual(results, ["answered"]);
     await flush();
@@ -450,10 +617,14 @@ describe("notifications events", () => {
     const harness = createHarness(credentials, fake.sender);
     await seedSubscription(harness);
     let nextCalls = 0;
-    await harness.emit("approval/request", { agent: { session: { id: "s3" } } }, async () => {
-      nextCalls += 1;
-      return "allowed";
-    });
+    await harness.emit(
+      "approval/request",
+      { agent: { session: { id: "s3" } } },
+      async () => {
+        nextCalls += 1;
+        return "allowed";
+      },
+    );
     assert.equal(nextCalls, 1);
     await flush();
     assert.equal(fake.calls.length, 1);
@@ -466,7 +637,11 @@ describe("notifications events", () => {
 describe("session cookie renew", () => {
   const secretBytes = Buffer.alloc(32, 7);
   const encode = (value: Buffer): string =>
-    value.toString("base64").replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
+    value
+      .toString("base64")
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/u, "");
 
   const seedBrowserSession = (credentials: FakeCredentials): void => {
     credentials.records.set("client-connection/browser-session", {
@@ -487,7 +662,10 @@ describe("session cookie renew", () => {
       }),
     );
     assert.equal(response.status, 200);
-    const setCookie = response.headers.getSetCookie()[0] ?? response.headers.get("set-cookie") ?? "";
+    const setCookie =
+      response.headers.getSetCookie()[0] ??
+      response.headers.get("set-cookie") ??
+      "";
     assert.ok(setCookie !== "", "set-cookie header is present");
     const [pair, ...attributes] = setCookie.split("; ");
     const [name, value] = (pair ?? "").split("=");
@@ -497,7 +675,9 @@ describe("session cookie renew", () => {
     const parts = (value ?? "").split(".");
     assert.equal(parts[0], "v1");
     const body = parts[1] ?? "";
-    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as {
+    const payload = JSON.parse(
+      Buffer.from(body, "base64url").toString("utf8"),
+    ) as {
       version: number;
       authority: string;
       issuedAt: number;
@@ -505,8 +685,13 @@ describe("session cookie renew", () => {
     };
     assert.equal(payload.version, 1);
     assert.equal(payload.authority, authority);
-    assert.equal(payload.expiresAt - payload.issuedAt, 365 * 24 * 60 * 60 * 1000);
-    const expectedSignature = encode(createHmac("sha256", secretBytes).update(body).digest());
+    assert.equal(
+      payload.expiresAt - payload.issuedAt,
+      365 * 24 * 60 * 60 * 1000,
+    );
+    const expectedSignature = encode(
+      createHmac("sha256", secretBytes).update(body).digest(),
+    );
     assert.equal(parts[2], expectedSignature);
     assert.ok(attributes.includes("HttpOnly"));
     assert.ok(attributes.includes("SameSite=Strict"));
@@ -516,7 +701,11 @@ describe("session cookie renew", () => {
   });
 
   test("記録が無い場合は 501 で Cookie を発行しない", async () => {
-    const harness = createHarness(new FakeCredentials(), createSender().sender, "https:");
+    const harness = createHarness(
+      new FakeCredentials(),
+      createSender().sender,
+      "https:",
+    );
     const response = await harness.callFetch(
       "/api/pwa/renew",
       new Request("https://example.ts.net/api/pwa/renew", {
@@ -525,8 +714,11 @@ describe("session cookie renew", () => {
       }),
     );
     assert.equal(response.status, 501);
-    const setCookie = response.headers.getSetCookie()[0] ?? response.headers.get("set-cookie");
-    assert.ok(setCookie === null || setCookie === undefined || setCookie === "");
+    const setCookie =
+      response.headers.getSetCookie()[0] ?? response.headers.get("set-cookie");
+    assert.ok(
+      setCookie === null || setCookie === undefined || setCookie === "",
+    );
   });
 
   test("Host ヘッダが無い場合は 501", async () => {
@@ -662,7 +854,14 @@ describe("service worker behavior", () => {
       await Promise.all(promises);
     };
     return {
-      clientsList, notifications, opened, fetchCalls, fireMessage, firePush, fireFetch, fireClick,
+      clientsList,
+      notifications,
+      opened,
+      fetchCalls,
+      fireMessage,
+      firePush,
+      fireFetch,
+      fireClick,
     };
   };
 
@@ -670,8 +869,12 @@ describe("service worker behavior", () => {
     focused: true,
     visibilityState: "visible",
     url: "https://example.ts.net/",
-    focus: async function focus(this: ClientStub): Promise<ClientStub> { return this; },
-    navigate: async function navigate(this: ClientStub): Promise<ClientStub> { return this; },
+    focus: async function focus(this: ClientStub): Promise<ClientStub> {
+      return this;
+    },
+    navigate: async function navigate(this: ClientStub): Promise<ClientStub> {
+      return this;
+    },
     postMessage: () => undefined,
   });
 
@@ -717,13 +920,29 @@ describe("service worker behavior", () => {
 
   test("fetch は assets セグメントのみ横取りし、それ以外は素通しにする", async () => {
     const sw = createSwHarness();
-    assert.equal(await sw.fireFetch("https://example.ts.net/api/pwa/vapid-public"), undefined);
-    assert.equal(await sw.fireFetch("https://example.ts.net/?token=abc"), undefined);
-    assert.equal(await sw.fireFetch("https://example.ts.net/assetsfoo/x.js"), undefined);
-    const rootAsset = await sw.fireFetch("https://example.ts.net/assets/index-abc.js");
+    assert.equal(
+      await sw.fireFetch("https://example.ts.net/api/pwa/vapid-public"),
+      undefined,
+    );
+    assert.equal(
+      await sw.fireFetch("https://example.ts.net/?token=abc"),
+      undefined,
+    );
+    assert.equal(
+      await sw.fireFetch("https://example.ts.net/assetsfoo/x.js"),
+      undefined,
+    );
+    const rootAsset = await sw.fireFetch(
+      "https://example.ts.net/assets/index-abc.js",
+    );
     assert.ok(rootAsset !== undefined);
-    assert.equal(await rootAsset.text(), "network:https://example.ts.net/assets/index-abc.js");
-    const prefixed = await sw.fireFetch("https://example.ts.net/ui/assets/index-abc.js");
+    assert.equal(
+      await rootAsset.text(),
+      "network:https://example.ts.net/assets/index-abc.js",
+    );
+    const prefixed = await sw.fireFetch(
+      "https://example.ts.net/ui/assets/index-abc.js",
+    );
     assert.ok(prefixed !== undefined);
   });
 
@@ -743,7 +962,9 @@ describe("service worker behavior", () => {
     await sw.fireClick({ url: "/", sessionId: "s9" });
     assert.equal(focused, 1);
     assert.equal(messages.length, 1);
-    const message = messages[0] as { type?: unknown; sessionId?: unknown } | undefined;
+    const message = messages[0] as
+      | { type?: unknown; sessionId?: unknown }
+      | undefined;
     assert.equal(message?.type, "dsh-pwa:open-session");
     assert.equal(message?.sessionId, "s9");
     assert.equal(sw.opened.length, 0);
