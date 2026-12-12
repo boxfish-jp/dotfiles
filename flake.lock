@@ -35,11 +35,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796583441,
-        "narHash": "sha256-6cezNaNv+jHJj/Q0uNv/As1L85IhLQhxT/D2KPud8Hw=",
+        "lastModified": 1797065457,
+        "narHash": "sha256-u9kTqWlbUrHdi/qwEp2+iMcmJsEhSw79CnUDdCF50nc=",
         "ref": "refs/heads/main",
-        "rev": "c3011df9d1df0a1fb9c4bb75a8c009e9d09f533b",
-        "revCount": 203,
+        "rev": "35cfff6f77af4af4f3eed4501d0b4312512b4d43",
+        "revCount": 229,
         "type": "git",
         "url": "https://codeberg.org/wvhulle/bootvine"
       },
@@ -114,11 +114,11 @@
     "dsh-opencode-go": {
       "flake": false,
       "locked": {
-        "lastModified": 1796740272,
-        "narHash": "sha256-5dIernPfnioy6ce7r/+OH1WJU5X2/bMrbq7yGQDIOKI=",
+        "lastModified": 1797061877,
+        "narHash": "sha256-k3oYKNFq1spEU6UU9BV7Hiw+JL+f6qdCX7tyxVH6B18=",
         "owner": "Duskriver",
         "repo": "dsh-opencode-go",
-        "rev": "81606e5d9978241e94cfc64e2e1d45ca0e0295fc",
+        "rev": "184c4de24c89fe1e47c029565287e1b695b99b13",
         "type": "github"
       },
       "original": {
@@ -286,11 +286,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796919723,
-        "narHash": "sha256-pinI9WotyLjDJtHArVGjI6NICSQRLBLejjRtvUl1bpA=",
+        "lastModified": 1797090332,
+        "narHash": "sha256-zJtK+FiDeh/3eRg6JtvPvBaJytVF6pcI0/Zzk5UZ9ac=",
         "owner": "boxfish-jp",
         "repo": "fuguo-api",
-        "rev": "c5fa37c432e1ec75bea5b82ae8e9c70de6ad8dab",
+        "rev": "a033b792f3f9bc520bf76c7878cca4cb322ce8b3",
         "type": "github"
       },
       "original": {
@@ -306,11 +306,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796790674,
-        "narHash": "sha256-QaGnMLLsQ5OAAZmbvCPVN3gzJbgQKctlXnc/ObujPvY=",
+        "lastModified": 1797038586,
+        "narHash": "sha256-BAeblF1vhRSieACIPO/f7nRQf3Sg+SjUnzUfTohkbkg=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "24e60be4c1e46ad242ef55631be1eabcb5f4065e",
+        "rev": "0b24159c6be524bdfa9f757e679c3d3f35cae85e",
         "type": "github"
       },
       "original": {
@@ -358,11 +358,11 @@
         "systems": "systems_4"
       },
       "locked": {
-        "lastModified": 1796892309,
-        "narHash": "sha256-wXvZDH4OY4dFYOuGhD0nlzorXDypJL15cLWxl8DyA7U=",
+        "lastModified": 1797070823,
+        "narHash": "sha256-/B+y7dI1eHfbuZ7MEiYqpQCgeBhGR4QiaCD9+ceXsrM=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "e641f80b4ed274d2eafaadef87d9fa8590edd6a0",
+        "rev": "58a16a31ac76f5b75393c8351f836236ea570650",
         "type": "github"
       },
       "original": {
@@ -513,11 +513,11 @@
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1796541329,
-        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
@@ -582,11 +582,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796896929,
-        "narHash": "sha256-2//aNpI49F9AEmmtsXK4rqXPgpgeGzs6xehC7alk2rY=",
+        "lastModified": 1797024899,
+        "narHash": "sha256-07RDExM3aHvgAWtB2RpDlF6FfJSfEPXpSskfmct363E=",
         "owner": "noctalia-dev",
         "repo": "noctalia",
-        "rev": "7468f8f8bd0100bb4fcc96c2e5e88923ae36d1b9",
+        "rev": "e5c771ee5f3956628a093ed2b9e2f89224aded33",
         "type": "github"
       },
       "original": {
@@ -834,11 +834,11 @@
         "systems": "systems_6"
       },
       "locked": {
-        "lastModified": 1796919700,
-        "narHash": "sha256-a3IvfG5G2SFfdr9mNGfQn1YiUC4jxFYmOb5VE1Rm0SA=",
+        "lastModified": 1797089508,
+        "narHash": "sha256-fPTaLniQcFBIX+r8jkC9vmGuCBdSOVIeD9sxWca8tkM=",
         "owner": "vicinaehq",
         "repo": "vicinae",
-        "rev": "504b00f7df68c766835bf880d55a42fe976cd0d5",
+        "rev": "886a31a8ef2bca0b96dcd02b625e7704dd83403b",
         "type": "github"
       },
       "original": {
