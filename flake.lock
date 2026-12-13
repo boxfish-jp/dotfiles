@@ -834,11 +834,11 @@
         "systems": "systems_6"
       },
       "locked": {
-        "lastModified": 1796919700,
-        "narHash": "sha256-a3IvfG5G2SFfdr9mNGfQn1YiUC4jxFYmOb5VE1Rm0SA=",
+        "lastModified": 1797089508,
+        "narHash": "sha256-fPTaLniQcFBIX+r8jkC9vmGuCBdSOVIeD9sxWca8tkM=",
         "owner": "vicinaehq",
         "repo": "vicinae",
-        "rev": "504b00f7df68c766835bf880d55a42fe976cd0d5",
+        "rev": "886a31a8ef2bca0b96dcd02b625e7704dd83403b",
         "type": "github"
       },
       "original": {
