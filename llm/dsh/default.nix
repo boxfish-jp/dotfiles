@@ -24,7 +24,7 @@ in
       '';
 
       mkDsh =
-        profiles:
+        profiles: exceptPlugins:
         inputs.mkdsh-nix.lib.mkDsh {
           inherit pkgs;
           dsh = inputs.llm-agents.packages.${pkgs.system}.dsh;
@@ -36,14 +36,17 @@ in
             };
           };
           skills = [ ../skills ] ++ skillSources;
-          plugins = plugins.listFor pkgs ++ [ opencodeGoConfig ];
+          plugins = plugins.listFor pkgs exceptPlugins [ ] ++ [ opencodeGoConfig ];
           inherit profiles;
         };
 
       # sandbox はスマホ操作用ではなく、sandbox ホスト内のローカル MCP
       # (browser-chan / anime-log-mcp) を使うためのプロファイル。
       # ブリッジプラグインは載せない。
-      dsh = mkDsh { web = { }; };
+      #
+      # dsh-pwa は push 購読・VAPID キーを持つスマホ向けプラグインなので、
+      # 通常プロファイル (dsh) からは外し、sandbox プロファイルのみに入れる。
+      dsh = mkDsh { web = { }; } [ "dsh_pwa" ];
 
       dshSandbox = mkDsh {
         web = { };
@@ -58,7 +61,7 @@ in
             };
           };
         };
-      };
+      } [ ];
     in
     {
       packages = plugins.packagesFor pkgs // {
