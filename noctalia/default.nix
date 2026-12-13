@@ -102,6 +102,7 @@
             builtin = "Noctalia";
             templates = {
               enable_builtin_templates = true;
+              # 上流 qt6ct は KColorScheme 非対応のため qt テンプレートで QPalette 側も供給する。外すと KDE アプリで色混在が再発する (#46)
               builtin_ids = [
                 "kcolorscheme"
                 "qt"
