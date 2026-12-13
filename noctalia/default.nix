@@ -9,7 +9,12 @@
   # プラグインは community source(既定の git source)の clone に任せる。
   # ここは `[plugins].enabled` の宣言だけ
   flake.homeModules.noctalia =
-    { pkgs, config, ... }:
+    {
+      pkgs,
+      config,
+      lib,
+      ...
+    }:
     {
       imports = [ inputs.noctalia.homeModules.default ];
 
@@ -101,8 +106,29 @@
             source = "builtin";
             builtin = "Noctalia";
             templates = {
-              enable_builtin_templates = false;
-              enable_community_templates = false;
+              enable_builtin_templates = true;
+              # 上流 qt6ct は KColorScheme 非対応のため qt テンプレートで QPalette 側も供給する。外すと KDE アプリで色混在が再発する (#46)
+              builtin_ids = [
+                "kcolorscheme"
+                "qt"
+                "niri"
+                "ghostty"
+                "alacritty"
+                "gtk3"
+                "gtk4"
+                "btop"
+              ];
+              enable_community_templates = true;
+              community_ids = [
+                "vicinae"
+                "neovim"
+                "zellij"
+                "fcitx5"
+                "obs"
+                "vscode"
+                "lazygit"
+                "fzf"
+              ];
             };
           };
 
@@ -273,6 +299,44 @@
         };
       };
 
-      home.packages = [ pkgs.ddcutil ];
+      home.packages = [
+        pkgs.ddcutil
+        pkgs.adw-gtk3
+      ];
+
+      xdg.configFile."zellij/config.kdl" = lib.mkForce {
+        source = pkgs.writeText "zellij-config.kdl" (
+          lib.replaceStrings [ ''theme "cyberdream"'' ] [ ''theme "noctalia"'' ] (
+            builtins.readFile ../zellij/config.kdl
+          )
+        );
+      };
+
+      xdg.configFile."alacritty/alacritty.toml" = lib.mkForce {
+        source = pkgs.writeText "alacritty.toml" (
+          lib.replaceStrings [ "themes/cyberdream.toml" ] [ "themes/noctalia.toml" ] (
+            builtins.readFile ../alacritty/alacritty.toml
+          )
+        );
+      };
+
+      gtk = {
+        enable = true;
+        colorScheme = "dark";
+        theme.name = "adw-gtk3-dark";
+        iconTheme = {
+          name = "breeze-dark";
+          package = pkgs.kdePackages.breeze-icons;
+        };
+        font = {
+          name = "Noto Sans";
+          size = 10;
+        };
+        gtk3.extraConfig = {
+          gtk-decoration-layout = "icon:minimize,maximize,close";
+          gtk-modules = "colorreload-gtk-module";
+          gtk-xft-dpi = 98304;
+        };
+      };
     };
 }
