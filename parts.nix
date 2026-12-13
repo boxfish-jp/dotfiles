@@ -46,7 +46,6 @@ let
             inputs.vicinae.homeManagerModules.default
             inputs.nix-flatpak.homeManagerModules.nix-flatpak
             inputs.streaming-kit.homeManagerModules.streaming-kit-cli
-            inputs.streaming-kit.homeManagerModules.streaming-kit-desktop
             inputs.streaming-kit.homeManagerModules.streaming-kit-hub
             inputs.streaming-kit.homeManagerModules.streaming-kit-voicevox-connector
             inputs.streaming-kit.homeManagerModules.streaming-kit-stream-orchestrator
