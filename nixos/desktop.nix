@@ -16,8 +16,6 @@
     services.upower.enable = true;
     services.power-profiles-daemon.enable = true;
 
-    programs.dconf.enable = true;
-
     # Solid/Dolphin がリムーバブルデバイス検出・マウント操作に依存する。
     services.udisks2.enable = true;
 

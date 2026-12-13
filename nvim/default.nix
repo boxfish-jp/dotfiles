@@ -34,7 +34,6 @@ let
       plugins = with pkgs.vimPlugins; [
         nvim-treesitter
         cyberdream-nvim
-        base16-nvim
         vimdoc-ja
         bufferline-nvim
         transparent-nvim
