@@ -106,8 +106,24 @@
               builtin_ids = [
                 "kcolorscheme"
                 "qt"
+                "niri"
+                "ghostty"
+                "alacritty"
+                "gtk3"
+                "gtk4"
+                "btop"
               ];
-              enable_community_templates = false;
+              enable_community_templates = true;
+              community_ids = [
+                "vicinae"
+                "neovim"
+                "zellij"
+                "fcitx5"
+                "obs"
+                "vscode"
+                "lazygit"
+                "fzf"
+              ];
             };
           };
 
@@ -278,6 +294,9 @@
         };
       };
 
-      home.packages = [ pkgs.ddcutil ];
+      home.packages = [
+        pkgs.ddcutil
+        pkgs.adw-gtk3
+      ];
     };
 }

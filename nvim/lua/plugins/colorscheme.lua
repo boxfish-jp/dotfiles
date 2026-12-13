@@ -8,3 +8,7 @@ require("cyberdream").setup({
 })
 
 vim.cmd("colorscheme cyberdream")
+
+pcall(function()
+  require("matugen").setup()
+end)

@@ -52,6 +52,7 @@ in
         initExtra = ''
           source ~/.profile
           source ~/.mybashrc
+          [[ -f ~/.config/fzf/themes/noctalia.sh ]] && source ~/.config/fzf/themes/noctalia.sh
         '';
       };
     };

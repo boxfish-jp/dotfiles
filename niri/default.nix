@@ -25,6 +25,10 @@
 
         environment.QT_QPA_PLATFORMTHEME = "qt6ct";
 
+        extraConfig = ''
+          include optional=true "~/.config/niri/noctalia.kdl"
+        '';
+
         xwayland-satellite.path = lib.getExe pkgs.xwayland-satellite;
 
         input.keyboard.xkb.layout = "jp";
