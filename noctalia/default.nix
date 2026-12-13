@@ -299,6 +299,10 @@
         };
       };
 
+      home.backupFileExtension = "hm-backup";
+
+      systemd.user.sessionVariables.QT_QPA_PLATFORMTHEME = "qt6ct";
+
       home.packages = [
         pkgs.ddcutil
         pkgs.adw-gtk3
