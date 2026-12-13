@@ -11,8 +11,8 @@
       cfg = config.llm.dsh.web;
 
       dsh =
-        if config.llm.dsh.agentsAnywhere.enable then
-          self.packages.${pkgs.system}.dsh-agents-anywhere
+        if config.llm.dsh.sandboxProfile.enable then
+          self.packages.${pkgs.system}.dsh-sandbox
         else
           self.packages.${pkgs.system}.dsh;
 
@@ -135,10 +135,10 @@
 
         profile = lib.mkOption {
           type = lib.types.str;
-          default = if config.llm.dsh.agentsAnywhere.enable then "sandbox" else "web";
+          default = if config.llm.dsh.sandboxProfile.enable then "sandbox" else "web";
           description = ''
             DSH profile the web server boots. `sandbox` is the profile that
-            carries the Agents Anywhere bridge.
+            carries the sandbox host's local MCP servers.
           '';
         };
 
@@ -166,7 +166,7 @@
           '';
         };
 
-        # Default 8443: agents-anywhere already occupies --https=443.
+        # HTTPS port exposed by `tailscale serve` in front of the DSH Web GUI.
         servePort = lib.mkOption {
           type = lib.types.addCheck lib.types.port (p: p > 0);
           default = 8443;
