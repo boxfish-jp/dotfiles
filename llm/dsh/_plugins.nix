@@ -66,12 +66,14 @@ in
   inherit packagesFor;
 
   # mkDsh へは従来どおりローカル (pluginNames) → リモート (flake input) の順で渡す。
+  # except: そのプロファイルに入れないプラグイン名のリスト
   listFor =
-    pkgs:
+    pkgs: except: _:
     let
       packages = packagesFor pkgs;
+      localNames = lib.filter (name: !lib.elem name except) pluginNames;
     in
-    map (name: packages.${"dsh-plugin-${name}"}) (pluginNames ++ builtins.attrNames dshPluginSources);
+    map (name: packages.${"dsh-plugin-${name}"}) (localNames ++ builtins.attrNames dshPluginSources);
 
   depsUpdateScript =
     pkgs:
