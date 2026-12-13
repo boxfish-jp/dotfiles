@@ -12,15 +12,10 @@ in
 
         inherit (params) workDir serverUrl;
 
+        vicinaeExtension.enable = true;
+
         systemd.enable = true;
         systemd.serviceName = "streaming-kit-cli";
-      };
-
-      streaming-kit-desktop = {
-        enable = true;
-
-        systemd.enable = true;
-        systemd.serviceName = "streaming-kit-desktop";
       };
     };
   };
@@ -30,7 +25,6 @@ in
     let
       inherit (inputs.streaming-kit.packages.${pkgs.system})
         cli
-        desktop
         hub
         voicevox_connector
         stream_orchestrator
@@ -40,10 +34,6 @@ in
       packages = {
         streaming-kit-cli = pkgs.writeShellScriptBin "streaming-kit-cli" ''
           exec ${lib.getExe' cli "cli"} run "''${WORK_DIR:-${workDirShell}}" "''${SERVER_URL:-${params.serverUrl}}" "$@"
-        '';
-
-        streaming-kit-desktop = pkgs.writeShellScriptBin "streaming-kit-desktop" ''
-          exec ${lib.getExe' desktop "desktop"} "$@"
         '';
 
         streaming-kit-hub = pkgs.writeShellScriptBin "streaming-kit-hub" ''
