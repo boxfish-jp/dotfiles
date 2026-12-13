@@ -23,6 +23,12 @@
         # greeter(greetd)経由でも fcitx5 が二重起動しないようガードする。
         spawn-sh-at-startup = [ "pgrep -x fcitx5 || fcitx5 -d" ];
 
+        environment.QT_QPA_PLATFORMTHEME = "qt6ct";
+
+        extraConfig = ''
+          include optional=true "~/.config/niri/noctalia.kdl"
+        '';
+
         xwayland-satellite.path = lib.getExe pkgs.xwayland-satellite;
 
         input.keyboard.xkb.layout = "jp";
