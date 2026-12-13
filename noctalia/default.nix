@@ -9,7 +9,12 @@
   # プラグインは community source(既定の git source)の clone に任せる。
   # ここは `[plugins].enabled` の宣言だけ
   flake.homeModules.noctalia =
-    { pkgs, config, ... }:
+    {
+      pkgs,
+      config,
+      lib,
+      ...
+    }:
     {
       imports = [ inputs.noctalia.homeModules.default ];
 
@@ -298,5 +303,40 @@
         pkgs.ddcutil
         pkgs.adw-gtk3
       ];
+
+      xdg.configFile."zellij/config.kdl" = lib.mkForce {
+        source = pkgs.writeText "zellij-config.kdl" (
+          lib.replaceStrings [ ''theme "cyberdream"'' ] [ ''theme "noctalia"'' ] (
+            builtins.readFile ../zellij/config.kdl
+          )
+        );
+      };
+
+      xdg.configFile."alacritty/alacritty.toml" = lib.mkForce {
+        source = pkgs.writeText "alacritty.toml" (
+          lib.replaceStrings [ "themes/cyberdream.toml" ] [ "themes/noctalia.toml" ] (
+            builtins.readFile ../alacritty/alacritty.toml
+          )
+        );
+      };
+
+      gtk = {
+        enable = true;
+        colorScheme = "dark";
+        theme.name = "adw-gtk3-dark";
+        iconTheme = {
+          name = "breeze-dark";
+          package = pkgs.kdePackages.breeze-icons;
+        };
+        font = {
+          name = "Noto Sans";
+          size = 10;
+        };
+        gtk3.extraConfig = {
+          gtk-decoration-layout = "icon:minimize,maximize,close";
+          gtk-modules = "colorreload-gtk-module";
+          gtk-xft-dpi = 98304;
+        };
+      };
     };
 }
