@@ -101,7 +101,11 @@
             source = "builtin";
             builtin = "Noctalia";
             templates = {
-              enable_builtin_templates = false;
+              enable_builtin_templates = true;
+              builtin_ids = [
+                "kcolorscheme"
+                "qt"
+              ];
               enable_community_templates = false;
             };
           };
