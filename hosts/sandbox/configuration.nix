@@ -17,7 +17,6 @@
         self.nixosModules.ssh
         self.nixosModules.certificate
         self.nixosModules.tailscale
-        self.nixosModules.agents_anywhere
       ];
 
       domains = {
@@ -33,11 +32,5 @@
 
       tailscale.enable = true;
       tailscale.operatorUser = "sandbox";
-
-      services.agents_anywhere = {
-        enable = true;
-        publicOrigin = "https://sandbox.taildb6ca.ts.net";
-        tailscaleServe = true;
-      };
     };
 }

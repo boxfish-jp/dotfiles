@@ -12,8 +12,6 @@ in
   perSystem =
     { pkgs, ... }:
     let
-      agentsAnywhereBridge = import ./_agents-anywhere.nix { inherit inputs pkgs; };
-
       skillSources = lib.mapAttrsToList (
         name: source:
         pkgs.runCommand "dsh-skill-${name}" { } ''
@@ -42,15 +40,15 @@ in
           inherit profiles;
         };
 
-      # Agents Anywhere は sandbox をスマホから操作するためだけに入れる。
-      # ブリッジは `sandbox` プロファイルにだけ載せ、他のホストの閉包には含めない。
+      # sandbox はスマホ操作用ではなく、sandbox ホスト内のローカル MCP
+      # (browser-chan / anime-log-mcp) を使うためのプロファイル。
+      # ブリッジプラグインは載せない。
       dsh = mkDsh { web = { }; };
 
-      dshAgentsAnywhere = mkDsh {
+      dshSandbox = mkDsh {
         web = { };
         sandbox = {
           from = "web";
-          plugins = [ agentsAnywhereBridge ];
           mcpServers = {
             browser = {
               url = "http://127.0.0.1:3000/mcp";
@@ -65,7 +63,7 @@ in
     {
       packages = plugins.packagesFor pkgs // {
         inherit dsh;
-        dsh-agents-anywhere = dshAgentsAnywhere;
+        dsh-sandbox = dshSandbox;
       };
 
       apps.dsh-plugins-deps-update = {
@@ -86,14 +84,14 @@ in
       cfg = config.llm.dsh;
     in
     {
-      options.llm.dsh.agentsAnywhere.enable =
-        lib.mkEnableOption "the Agents Anywhere bridge for phone remote control";
+      options.llm.dsh.sandboxProfile.enable =
+        lib.mkEnableOption "the sandbox DSH profile with the local MCP servers";
 
       config = {
         home.packages = [
           (
-            if cfg.agentsAnywhere.enable then
-              self.packages.${pkgs.system}.dsh-agents-anywhere
+            if cfg.sandboxProfile.enable then
+              self.packages.${pkgs.system}.dsh-sandbox
             else
               self.packages.${pkgs.system}.dsh
           )

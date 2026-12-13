@@ -10,12 +10,9 @@
       self.homeModules.git
       self.homeModules.bash
       self.homeModules.llm
-      self.homeModules.agents-anywhere-connector
     ];
 
     home.stateVersion = "26.11";
-
-    services.agents-anywhere-connector.enable = true;
 
     services.browser-chan.enable = true;
 

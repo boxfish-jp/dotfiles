@@ -62,8 +62,8 @@ in
         "server"
       ];
 
-      # スマホからのリモート操作は sandbox だけに用意する。
-      llm.dsh.agentsAnywhere.enable = builtins.elem config.home.username [ "sandbox" ];
+      # sandbox ホスト内のローカル MCP を使う sandbox プロファイルは sandbox だけに用意する。
+      llm.dsh.sandboxProfile.enable = builtins.elem config.home.username [ "sandbox" ];
 
       xdg.configFile."opencode".source =
         config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/dotfiles/llm/opencode";
