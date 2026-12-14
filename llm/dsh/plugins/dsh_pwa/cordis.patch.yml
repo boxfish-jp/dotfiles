@@ -5,4 +5,6 @@
 - id: connection
   config:
     trustedHosts: !!js ctx.webStartup.trustedHosts
+- id: authentication-token
+  config:
     cookieMaxAgeDays: 365

@@ -1,6 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { decodeBase64Url, encodeBase64Url } from "./base64url.js";
 
+// dsh は申告寿命が authentication-token の cookieMaxAgeDays を超える cookie を拒否する（401）。patch 側と同じ 365 日に揃える。(#52)
 export const SESSION_COOKIE_RENEW_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
 
 const SECRET_BYTES = 32;
