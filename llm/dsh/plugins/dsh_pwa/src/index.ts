@@ -13,7 +13,7 @@ import {
   buildSessionCookie,
   decodeCanonicalSecret,
   requestAudience,
-  SESSION_COOKIE_RENEW_WINDOW_MS,
+  SESSION_COOKIE_LIFETIME_MS,
 } from "./session_cookie.js";
 import {
   createSubagentRunTracker,
@@ -516,7 +516,7 @@ export const createApply =
             authority,
             secret,
             Date.now(),
-            SESSION_COOKIE_RENEW_WINDOW_MS,
+            SESSION_COOKIE_LIFETIME_MS,
             secure,
           );
           return Response.json(

@@ -5,4 +5,8 @@
 - id: connection
   config:
     trustedHosts: !!js ctx.webStartup.trustedHosts
+# PWA の renew は 365 日の cookie を出すため、既定の 30 日上限だと 401 になる。
+# この寿命は PWA だけでなくブラウザ全体と /connect の API cookie にも及ぶ。
+- id: authentication-token
+  config:
     cookieMaxAgeDays: 365

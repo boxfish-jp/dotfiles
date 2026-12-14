@@ -1,7 +1,8 @@
 import { createHash, createHmac } from "node:crypto";
 import { decodeBase64Url, encodeBase64Url } from "./base64url.js";
 
-export const SESSION_COOKIE_RENEW_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
+// DSH は cookieMaxAgeDays を超える寿命の cookie を 401 で拒否する。(#52)
+export const SESSION_COOKIE_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 
 const SECRET_BYTES = 32;
 
