@@ -20,6 +20,7 @@
         self.nixosModules.niri
         self.nixosModules.certificate
         self.nixosModules.tailscale
+        self.nixosModules.bootvine
       ];
 
       domains = {
