@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import vm from "node:vm";
 import { createApply } from "../dist/index.js";
@@ -10,6 +11,7 @@ import {
   type PushSubscriptionRecord,
   resolveVapidSubject,
 } from "../dist/push.js";
+import { SESSION_COOKIE_LIFETIME_MS } from "../dist/session_cookie.js";
 import { serviceWorkerSource } from "../dist/service_worker.js";
 
 type CredentialRecord = {
@@ -650,7 +652,7 @@ describe("session cookie renew", () => {
     });
   };
 
-  test("browser-auth v1 と同形式の Cookie を365日窓で再発行する", async () => {
+  test("browser-auth v1 と同形式の Cookie を SESSION_COOKIE_LIFETIME_MSの寿命で再発行する", async () => {
     const credentials = new FakeCredentials();
     seedBrowserSession(credentials);
     const harness = createHarness(credentials, createSender().sender, "https:");
@@ -685,10 +687,7 @@ describe("session cookie renew", () => {
     };
     assert.equal(payload.version, 1);
     assert.equal(payload.authority, authority);
-    assert.equal(
-      payload.expiresAt - payload.issuedAt,
-      365 * 24 * 60 * 60 * 1000,
-    );
+    assert.equal(payload.expiresAt - payload.issuedAt, SESSION_COOKIE_LIFETIME_MS);
     const expectedSignature = encode(
       createHmac("sha256", secretBytes).update(body).digest(),
     );
@@ -697,7 +696,11 @@ describe("session cookie renew", () => {
     assert.ok(attributes.includes("SameSite=Strict"));
     assert.ok(attributes.includes("Secure"));
     assert.ok(attributes.includes("Path=/"));
-    assert.ok(attributes.some((attribute) => attribute === "Max-Age=31536000"));
+    assert.ok(
+      attributes.includes(
+        `Max-Age=${Math.floor(SESSION_COOKIE_LIFETIME_MS / 1000)}`,
+      ),
+    );
   });
 
   test("記録が無い場合は 501 で Cookie を発行しない", async () => {
@@ -730,6 +733,42 @@ describe("session cookie renew", () => {
       new Request("https://example.ts.net/api/pwa/renew", { method: "POST" }),
     );
     assert.equal(response.status, 501);
+  });
+});
+
+describe("cordis.patch.yml", () => {
+  const parseRows = (source: string): Map<string, Map<string, string>> => {
+    const rows = new Map<string, Map<string, string>>();
+    let current: Map<string, string> | undefined;
+    for (const raw of source.split("\n")) {
+      const line = raw.trim();
+      const rowId = /^- id: (.+)$/u.exec(line)?.[1];
+      if (rowId !== undefined) {
+        current = new Map();
+        rows.set(rowId, current);
+        continue;
+      }
+      const field = /^([A-Za-z][A-Za-z0-9]*): (.+)$/u.exec(line);
+      if (current !== undefined && field !== null) {
+        current.set(field[1] ?? "", field[2] ?? "");
+      }
+    }
+    return rows;
+  };
+
+  const rows = parseRows(
+    readFileSync(new URL("../cordis.patch.yml", import.meta.url), "utf8"),
+  );
+
+  test("authentication-token の cookieMaxAgeDays は SESSION_COOKIE_LIFETIME_MSと一致する", () => {
+    const days = Number(
+      rows.get("authentication-token")?.get("cookieMaxAgeDays"),
+    );
+    assert.equal(days * 24 * 60 * 60 * 1000, SESSION_COOKIE_LIFETIME_MS);
+  });
+
+  test("connection 行は cookieMaxAgeDays を持たない", () => {
+    assert.equal(rows.get("connection")?.has("cookieMaxAgeDays"), false);
   });
 });
 
