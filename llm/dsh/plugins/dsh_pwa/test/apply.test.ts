@@ -11,8 +11,8 @@ import {
   type PushSubscriptionRecord,
   resolveVapidSubject,
 } from "../dist/push.js";
-import { SESSION_COOKIE_LIFETIME_MS } from "../dist/session_cookie.js";
 import { serviceWorkerSource } from "../dist/service_worker.js";
+import { SESSION_COOKIE_LIFETIME_MS } from "../dist/session_cookie.js";
 
 type CredentialRecord = {
   kind: string;
@@ -687,7 +687,10 @@ describe("session cookie renew", () => {
     };
     assert.equal(payload.version, 1);
     assert.equal(payload.authority, authority);
-    assert.equal(payload.expiresAt - payload.issuedAt, SESSION_COOKIE_LIFETIME_MS);
+    assert.equal(
+      payload.expiresAt - payload.issuedAt,
+      SESSION_COOKIE_LIFETIME_MS,
+    );
     const expectedSignature = encode(
       createHmac("sha256", secretBytes).update(body).digest(),
     );
@@ -737,18 +740,19 @@ describe("session cookie renew", () => {
 });
 
 describe("cordis.patch.yml", () => {
-  const parseRows = (source: string): Map<string, Map<string, string>> => {
+  const parseTopLevelRows = (
+    source: string,
+  ): Map<string, Map<string, string>> => {
     const rows = new Map<string, Map<string, string>>();
     let current: Map<string, string> | undefined;
-    for (const raw of source.split("\n")) {
-      const line = raw.trim();
+    for (const line of source.split("\n")) {
       const rowId = /^- id: (.+)$/u.exec(line)?.[1];
       if (rowId !== undefined) {
         current = new Map();
         rows.set(rowId, current);
         continue;
       }
-      const field = /^([A-Za-z][A-Za-z0-9]*): (.+)$/u.exec(line);
+      const field = /^ {4}([A-Za-z][A-Za-z0-9]*): (.+)$/u.exec(line);
       if (current !== undefined && field !== null) {
         current.set(field[1] ?? "", field[2] ?? "");
       }
@@ -756,15 +760,19 @@ describe("cordis.patch.yml", () => {
     return rows;
   };
 
-  const rows = parseRows(
+  const rows = parseTopLevelRows(
     readFileSync(new URL("../cordis.patch.yml", import.meta.url), "utf8"),
   );
 
   test("authentication-token の cookieMaxAgeDays は SESSION_COOKIE_LIFETIME_MSと一致する", () => {
-    const days = Number(
-      rows.get("authentication-token")?.get("cookieMaxAgeDays"),
+    const cookieMaxAgeDays = rows
+      .get("authentication-token")
+      ?.get("cookieMaxAgeDays");
+    assert.ok(cookieMaxAgeDays !== undefined, "cookieMaxAgeDays がある");
+    assert.equal(
+      Number(cookieMaxAgeDays) * 24 * 60 * 60 * 1000,
+      SESSION_COOKIE_LIFETIME_MS,
     );
-    assert.equal(days * 24 * 60 * 60 * 1000, SESSION_COOKIE_LIFETIME_MS);
   });
 
   test("connection 行は cookieMaxAgeDays を持たない", () => {
