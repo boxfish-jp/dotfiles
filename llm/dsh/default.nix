@@ -32,7 +32,6 @@ in
           mcpServers = {
             exa = {
               url = "https://mcp.exa.ai/mcp";
-              headers."x-api-key" = "\${credential:EXA_API_KEY}";
             };
           };
           skills = [ ../skills ] ++ skillSources;
