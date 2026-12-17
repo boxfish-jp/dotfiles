@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# @vicinae.schemaVersion 1
+# @vicinae.title 🔗 www.pixiv.net
+# @vicinae.mode silent
+# @vicinae.icon https://s.pximg.net/common/images/apple-touch-icon.png?20250206
+# @vicinae.description www.pixiv.net のページを開きます
+
+xdg-open "https://www.pixiv.net/"
