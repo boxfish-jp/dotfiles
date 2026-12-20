@@ -23,6 +23,10 @@ in
         cp -r ${./config/opencode-go} "$out"
       '';
 
+      sarashinaConfig = pkgs.runCommand "dsh-sarashina-config" { } ''
+        cp -r ${./config/sarashina} "$out"
+      '';
+
       mkDsh =
         profiles: exceptPlugins:
         inputs.mkdsh-nix.lib.mkDsh {
@@ -35,7 +39,10 @@ in
             };
           };
           skills = [ ../skills ] ++ skillSources;
-          plugins = plugins.listFor pkgs exceptPlugins [ ] ++ [ opencodeGoConfig ];
+          plugins = plugins.listFor pkgs exceptPlugins [ ] ++ [
+            opencodeGoConfig
+            sarashinaConfig
+          ];
           inherit profiles;
         };
 

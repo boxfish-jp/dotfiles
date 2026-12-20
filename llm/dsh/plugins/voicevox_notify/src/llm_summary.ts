@@ -1,5 +1,5 @@
-const SUMMARY_PROVIDER = "opencode-go";
-const SUMMARY_MODEL = "deepseek-v4.1-flash";
+const SUMMARY_PROVIDER = "sarashina";
+const SUMMARY_MODEL = "sarashina3-nano";
 const SUMMARY_SYSTEM_PROMPT = [
   "あなたは音声読み上げ用の要約器です。",
   "20字以内で語尾に「のだ」を付けた要約文を作成して。英字・英単語・アルファベットはすべてカタカナで表記して",

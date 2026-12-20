@@ -599,8 +599,8 @@ describe("apply", () => {
         "テストは全部通った",
       ]);
       assert.equal(stub.requests.length, 1);
-      assert.equal(stub.requests[0].provider, "opencode-go");
-      assert.equal(stub.requests[0].model, "deepseek-v4.1-flash");
+      assert.equal(stub.requests[0].provider, "sarashina");
+      assert.equal(stub.requests[0].model, "sarashina3-nano");
       assert.equal(stub.requests[0].sessionId, "session-1");
       assert.equal(stub.requests[0].reasoningEffort, "off");
       assert.deepEqual(stub.requests[0].messages, [
@@ -638,7 +638,7 @@ describe("apply", () => {
     }
   });
 
-  test("要約は思考分を含むトークン上限で要求する", async () => {
+  test("要約はトークン上限を指定して要求する", async () => {
     const capture = captureSpokenTexts();
     try {
       const stub = createLlm([textDelta("要約"), finishChunk("stop")]);
