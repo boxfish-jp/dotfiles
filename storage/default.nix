@@ -11,6 +11,7 @@
     let
       cfg = config.domains.storage;
       stateDir = "versitygw";
+      iamStateDir = "versitygw-iam";
       webuiFlags = lib.optionalString cfg.versitygw.webui.enable (
         " --webui 0.0.0.0:${toString cfg.versitygw.webui.port}"
         + lib.optionalString (
@@ -111,9 +112,12 @@
             serviceConfig = {
               User = "versitygw";
               Group = "versitygw";
-              ExecStart = "${pkgs.versitygw}/bin/versitygw --port 0.0.0.0:${toString cfg.versitygw.port}${webuiFlags} posix --fsync /var/lib/${stateDir}";
+              ExecStart = "${pkgs.versitygw}/bin/versitygw --port 0.0.0.0:${toString cfg.versitygw.port}${webuiFlags} --iam-dir=/var/lib/${iamStateDir} posix --fsync /var/lib/${stateDir}";
               EnvironmentFile = cfg.versitygw.envFile;
-              StateDirectory = stateDir;
+              StateDirectory = [
+                stateDir
+                iamStateDir
+              ];
               StateDirectoryMode = "0700";
               Restart = "on-failure";
               RestartSec = "5s";
