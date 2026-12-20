@@ -1,0 +1,15 @@
+- insert:
+    - id: llm-pi-ai-sarashina
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: sarashina
+        displayName: Sarashina
+        apiKeyEnv: SARASHINA_API_KEY
+        api: openai-completions
+        baseURL: https://api.sarashina.ai/v1
+        models:
+          - id: sarashina3-nano
+            name: Sarashina3 nano
+            contextWindow: 131072
+            input: [ text ]
+            reasoningEfforts: false
