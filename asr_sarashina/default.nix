@@ -6,11 +6,7 @@
       imports = [ inputs.sarashina-tool.homeModules.default ];
 
       config = lib.mkIf config.services.asr-sarashina.enable {
-        services.asr-sarashina.environmentFile = lib.mkDefault "-${config.xdg.configHome}/asr-sarashina/.env";
-
-        home.activation.asrSarashinaConfigDir = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          run install -d -m 700 "${config.xdg.configHome}/asr-sarashina"
-        '';
+        services.asr-sarashina.environmentFile = lib.mkDefault "${config.xdg.configHome}/asr-sarashina/.env";
       };
     };
 }
