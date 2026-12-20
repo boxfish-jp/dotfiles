@@ -71,6 +71,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nix-node-build.follows = "nix-node-build";
     };
+    sarashina-tool = {
+      url = "github:boxfish-jp/sarashina-tool";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     noctalia = {
       url = "github:noctalia-dev/noctalia";

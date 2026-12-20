@@ -650,6 +650,7 @@
         "nix-node-build": "nix-node-build",
         "nixpkgs": "nixpkgs_3",
         "noctalia": "noctalia",
+        "sarashina-tool": "sarashina-tool",
         "streaming-kit": "streaming-kit",
         "twitch-stream-recoder": "twitch-stream-recoder",
         "vicinae": "vicinae",
@@ -675,6 +676,26 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "sarashina-tool": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797778983,
+        "narHash": "sha256-/PywBIb+Cvoc7I9Zev0U88EWLeaurxvwuAiCErwM7fI=",
+        "owner": "boxfish-jp",
+        "repo": "sarashina-tool",
+        "rev": "69905946a94c9256291e80fa057633b4330aa6d1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boxfish-jp",
+        "repo": "sarashina-tool",
         "type": "github"
       }
     },
