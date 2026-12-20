@@ -35,6 +35,12 @@
             description = "ROOT_ACCESS_KEY と ROOT_SECRET_KEY を定義する EnvironmentFile (0600 root)。";
           };
 
+          iamDir = lib.mkOption {
+            type = lib.types.str;
+            default = "/var/lib/${stateDir}/iam";
+            description = "IAM バックエンドのデータを置くディレクトリ。StateDirectory 配下に置く。";
+          };
+
           buckets = lib.mkOption {
             type = lib.types.listOf lib.types.str;
             default = [
@@ -111,7 +117,7 @@
             serviceConfig = {
               User = "versitygw";
               Group = "versitygw";
-              ExecStart = "${pkgs.versitygw}/bin/versitygw --port 0.0.0.0:${toString cfg.versitygw.port}${webuiFlags} posix --fsync /var/lib/${stateDir}";
+              ExecStart = "${pkgs.versitygw}/bin/versitygw --port 0.0.0.0:${toString cfg.versitygw.port}${webuiFlags} --iam-dir ${cfg.versitygw.iamDir} posix --fsync /var/lib/${stateDir}";
               EnvironmentFile = cfg.versitygw.envFile;
               StateDirectory = stateDir;
               StateDirectoryMode = "0700";
