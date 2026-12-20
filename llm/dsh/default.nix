@@ -39,7 +39,10 @@ in
             };
           };
           skills = [ ../skills ] ++ skillSources;
-          plugins = plugins.listFor pkgs exceptPlugins [ ] ++ [ opencodeGoConfig sarashinaConfig ];
+          plugins = plugins.listFor pkgs exceptPlugins [ ] ++ [
+            opencodeGoConfig
+            sarashinaConfig
+          ];
           inherit profiles;
         };
 
