@@ -11,5 +11,6 @@
           - id: sarashina3-nano
             name: Sarashina3 nano
             contextWindow: 131072
+            maxTokens: 8000
             input: [ text ]
             reasoningEfforts: false

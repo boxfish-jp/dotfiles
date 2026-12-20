@@ -638,7 +638,7 @@ describe("apply", () => {
     }
   });
 
-  test("要約は思考分を含むトークン上限で要求する", async () => {
+  test("要約はトークン上限を指定して要求する", async () => {
     const capture = captureSpokenTexts();
     try {
       const stub = createLlm([textDelta("要約"), finishChunk("stop")]);
