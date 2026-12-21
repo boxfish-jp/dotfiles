@@ -140,7 +140,13 @@ curl_failure() {
 
 send_text_file() {
   local path="$1"
-  local payload code
+  local text_message_max_characters=400
+  local characters payload code
+  characters="$(jq -Rs 'length' < "$path")" || fail "テキストの文字数を数えられません"
+  if (( characters > text_message_max_characters )); then
+    send_file "$path" "clipboard-$(date +%Y%m%d-%H%M%S).txt" "text/plain"
+    return
+  fi
   payload="$(jq -Rs '{text:.}' < "$path")" || fail "テキストを JSON に変換できません"
   if code="$(curl -sS --connect-timeout 3 --max-time 30 -X POST "$base_url/api/messages" \
     -H 'Content-Type: application/json' \
