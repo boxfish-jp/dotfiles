@@ -276,6 +276,26 @@
         "type": "github"
       }
     },
+    "fugudrop": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797844539,
+        "narHash": "sha256-uVN4SABHDoxn96TGd340uPrHHJdlzp4Wdzq8OqSvWTw=",
+        "owner": "boxfish-jp",
+        "repo": "fugudrop",
+        "rev": "8c4123c553e40cd34a2b9bad98b6761b341002f2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boxfish-jp",
+        "repo": "fugudrop",
+        "type": "github"
+      }
+    },
     "fuguo-api": {
       "inputs": {
         "flake-utils": "flake-utils_3",
@@ -641,6 +661,7 @@
         "browser-chan": "browser-chan",
         "dsh-opencode-go": "dsh-opencode-go",
         "flake-parts": "flake-parts_2",
+        "fugudrop": "fugudrop",
         "fuguo-api": "fuguo-api",
         "home-manager": "home-manager",
         "imozuru-dsh": "imozuru-dsh",
