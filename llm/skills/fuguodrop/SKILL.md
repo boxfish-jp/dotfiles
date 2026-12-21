@@ -59,18 +59,32 @@ curl --fail-with-body -sS -X PUT --data-binary @"$path" \
 
 ## テキストを送る
 
+400 文字を超えるテキストは、メッセージではなくファイルとして送る。単なるテキストなら `.txt` にする。
+
 ```bash
 fuguodrop_url=http://192.168.68.16:8080
 text="$(cat <<'EOF'
 送りたいテキスト
 EOF
 )"
-jq -n --arg text "$text" '{text:$text}' \
-  | curl --fail-with-body -sS -X POST "$fuguodrop_url/api/messages" \
-      -H 'Content-Type: application/json' \
-      --data-binary @-
+if [[ "$(printf '%s' "$text" | jq -Rs 'length')" -le 400 ]]; then
+  jq -n --arg text "$text" '{text:$text}' \
+    | curl --fail-with-body -sS -X POST "$fuguodrop_url/api/messages" \
+        -H 'Content-Type: application/json' \
+        --data-binary @-
+else
+  text_file="$(mktemp -d)/clipboard-$(date +%Y%m%d-%H%M%S).txt"
+  printf '%s' "$text" > "$text_file"
+  curl --fail-with-body -sS -X PUT \
+    --data-binary @"$text_file" \
+    -H 'Content-Type: text/plain' \
+    --url-query "name=$(basename "$text_file")" \
+    "$fuguodrop_url/api/files"
+fi
 ```
 
+- 文字数は `jq -Rs 'length'` で数える（UTF-8 のコードポイント数。`wc -m` はロケールによってバイト数になる）
+- 元が拡張子付きのテキストファイルなら、拡張子を変えずにそのファイルを「ファイルを送る」で送る
 - 必ず `jq` で JSON 化する。`-d '{"text":"..."}'` に直接埋め込むと、引用符・改行・バックスラッシュで壊れる
 - heredoc で渡せば本文に `'` が入っても壊れない
 
