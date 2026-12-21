@@ -138,13 +138,14 @@ curl_failure() {
   fail "fuguodrop に接続できません: $base_url"
 }
 
-send_text_file() {
+send_text() {
   local path="$1"
   local text_message_max_characters=400
-  local characters payload code
-  characters="$(jq -Rs 'length' < "$path")" || fail "テキストの文字数を数えられません"
-  if (( characters > text_message_max_characters )); then
+  local character_count payload code
+  character_count="$(jq -Rs 'length' < "$path")" || fail "テキストの文字数を数えられません"
+  if (( character_count > text_message_max_characters )); then
     send_file "$path" "clipboard-$(date +%Y%m%d-%H%M%S).txt" "text/plain"
+    echo "fuguodrop にテキストをファイルとして送信しました"
     return
   fi
   payload="$(jq -Rs '{text:.}' < "$path")" || fail "テキストを JSON に変換できません"
@@ -156,6 +157,7 @@ send_text_file() {
   else
     curl_failure "$?"
   fi
+  echo "fuguodrop にテキストを送信しました"
 }
 
 send_file() {
@@ -211,8 +213,7 @@ if uri_type="$(clipboard_type text/uri-list "$clipboard_types")"; then
   if [[ "$has_non_file" == true ]]; then
     sed -e 's/\r$//' -e 's/\r/\n/g' "$tmp_dir/uri-list" > "$tmp_dir/uri-text" \
       || fail "uri-list を変換できません"
-    send_text_file "$tmp_dir/uri-text"
-    echo "fuguodrop にテキストを送信しました"
+    send_text "$tmp_dir/uri-text"
   else
     paths=()
     for uri in "${uris[@]}"; do
@@ -240,8 +241,7 @@ elif text_type="$(clipboard_type text/plain "$clipboard_types")"; then
   if [[ ! -s "$tmp_dir/text" ]]; then
     fail "クリップボードが空です"
   fi
-  send_text_file "$tmp_dir/text"
-  echo "fuguodrop にテキストを送信しました"
+  send_text "$tmp_dir/text"
 else
   fail "未対応のクリップボード形式です: $(tr '\n' ' ' <<< "$clipboard_types")"
 fi
