@@ -59,22 +59,23 @@ curl --fail-with-body -sS -X PUT --data-binary @"$path" \
 
 ## テキストを送る
 
-400 文字を超えるテキストは、メッセージではなくファイルとして送る。単なるテキストなら `.txt` にする。
+400 文字を超えるテキストは、メッセージではなく `.txt` ファイルとして送る。
 
 ```bash
 fuguodrop_url=http://192.168.68.16:8080
-text="$(cat <<'EOF'
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+text_file="$tmp_dir/text-$(date +%Y%m%d-%H%M%S).txt"
+cat > "$text_file" <<'EOF'
 送りたいテキスト
 EOF
-)"
-if [[ "$(printf '%s' "$text" | jq -Rs 'length')" -le 400 ]]; then
-  jq -n --arg text "$text" '{text:$text}' \
+count="$(jq -Rs 'length' < "$text_file")" || { echo "文字数を数えられません"; exit 1; }
+if (( count <= 400 )); then
+  jq -Rs '{text:.}' < "$text_file" \
     | curl --fail-with-body -sS -X POST "$fuguodrop_url/api/messages" \
         -H 'Content-Type: application/json' \
         --data-binary @-
 else
-  text_file="$(mktemp -d)/clipboard-$(date +%Y%m%d-%H%M%S).txt"
-  printf '%s' "$text" > "$text_file"
   curl --fail-with-body -sS -X PUT \
     --data-binary @"$text_file" \
     -H 'Content-Type: text/plain' \
@@ -86,7 +87,7 @@ fi
 - 文字数は `jq -Rs 'length'` で数える（UTF-8 のコードポイント数。`wc -m` はロケールによってバイト数になる）
 - 元が拡張子付きのテキストファイルなら、拡張子を変えずにそのファイルを「ファイルを送る」で送る
 - 必ず `jq` で JSON 化する。`-d '{"text":"..."}'` に直接埋め込むと、引用符・改行・バックスラッシュで壊れる
-- heredoc で渡せば本文に `'` が入っても壊れない
+- heredoc でファイルに書けば、本文に `'` が入っても、末尾の改行もそのまま残る
 
 ## 応答の扱い
 
