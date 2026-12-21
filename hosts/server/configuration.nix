@@ -19,6 +19,7 @@
         self.nixosModules.tailscale
         self.nixosModules.voicevox_container
         self.nixosModules.storage
+        self.nixosModules.fugudrop
       ];
 
       domains = {
@@ -59,6 +60,12 @@
       };
 
       services = {
+        fugudrop = {
+          enable = true;
+          environmentFile = "/etc/fugudrop.env";
+          openFirewall = true;
+        };
+
         samba = {
           enable = true;
           openFirewall = true;
