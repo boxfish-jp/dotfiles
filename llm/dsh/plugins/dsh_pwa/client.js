@@ -7,12 +7,133 @@ window.__ModuleLoader__.load({
     const apiUrl = (path) =>
       new URL("./api/pwa/" + path, document.baseURI).href;
     const RENEW_INTERVAL_MS = 6 * 60 * 60 * 1000;
+    const PRESENCE_HEARTBEAT_MS = 30 * 1000;
+
+    let refreshPresence = () => {};
 
     const renewSession = () =>
       fetch(apiUrl("renew"), {
         method: "POST",
         credentials: "same-origin",
       }).catch(() => undefined);
+
+    const createClientId = () => {
+      if (window.crypto && typeof window.crypto.randomUUID === "function")
+        return window.crypto.randomUUID();
+      return `client-${Date.now().toString(36)}-${Math.random()
+        .toString(36)
+        .slice(2)}`;
+    };
+
+    const sendPresence = (body) => {
+      const json = JSON.stringify(body);
+      if (typeof window.navigator.sendBeacon === "function") {
+        try {
+          const queued = window.navigator.sendBeacon(
+            apiUrl("presence"),
+            new Blob([json], { type: "application/json" }),
+          );
+          if (queued) return;
+        } catch (error) {}
+      }
+      void fetch(apiUrl("presence"), {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: json,
+      }).catch(() => undefined);
+    };
+
+    const createPresenceReporter = () => {
+      const clientId = createClientId();
+      let endpoint = null;
+      let visible = document.visibilityState === "visible";
+      let timer = null;
+      let registration = null;
+
+      const currentPushEndpoint = async () => {
+        if (
+          !("serviceWorker" in window.navigator) ||
+          !("PushManager" in window)
+        )
+          return null;
+        if (registration === null)
+          registration = await window.navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        return subscription ? subscription.endpoint : null;
+      };
+
+      const report = async () => {
+        const wanted = visible;
+        const next = wanted
+          ? await currentPushEndpoint().catch(() => null)
+          : null;
+        if (wanted !== visible) return;
+        if (endpoint !== null && endpoint !== next)
+          sendPresence({ endpoint, clientId, visible: false });
+        endpoint = next;
+        if (endpoint === null) return;
+        sendPresence({ endpoint, clientId, visible: true });
+      };
+
+      const startHeartbeat = () => {
+        if (timer !== null) return;
+        timer = window.setInterval(() => void report(), PRESENCE_HEARTBEAT_MS);
+      };
+
+      const stopHeartbeat = () => {
+        if (timer === null) return;
+        window.clearInterval(timer);
+        timer = null;
+      };
+
+      const onVisibilityChange = () => {
+        visible = document.visibilityState === "visible";
+        if (visible) {
+          void report();
+          startHeartbeat();
+          return;
+        }
+        stopHeartbeat();
+        void report();
+      };
+
+      const onPageHide = () => {
+        visible = false;
+        stopHeartbeat();
+        void report();
+      };
+
+      const onPageShow = () => {
+        visible = document.visibilityState === "visible";
+        if (!visible) return;
+        void report();
+        startHeartbeat();
+      };
+
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      window.addEventListener("pagehide", onPageHide);
+      window.addEventListener("pageshow", onPageShow);
+      if (visible) {
+        void report();
+        startHeartbeat();
+      }
+
+      const refresh = () => void report();
+
+      return {
+        refresh,
+        dispose: () => {
+          document.removeEventListener("visibilitychange", onVisibilityChange);
+          window.removeEventListener("pagehide", onPageHide);
+          window.removeEventListener("pageshow", onPageShow);
+          stopHeartbeat();
+          if (endpoint !== null)
+            sendPresence({ endpoint, clientId, visible: false });
+        },
+      };
+    };
 
     const urlBase64ToUint8Array = (value) => {
       const padding = "=".repeat((4 - (value.length % 4)) % 4);
@@ -109,6 +230,7 @@ window.__ModuleLoader__.load({
           if (!postResponse.ok)
             throw new Error("subscription post failed: " + postResponse.status);
           setMode("subscribed");
+          refreshPresence();
         } catch (error) {
           if (browserSubscription) {
             await browserSubscription.unsubscribe().catch(() => undefined);
@@ -142,6 +264,7 @@ window.__ModuleLoader__.load({
               );
           }
           setMode("unsubscribed");
+          refreshPresence();
         } catch (error) {
           setMessage("解除に失敗しました");
           await refreshMode().catch(() => undefined);
@@ -256,68 +379,22 @@ window.__ModuleLoader__.load({
     }
 
     function PwaHeroFrame({ hero, children }) {
-      const frameRef = React.useRef(null);
-      const registrationRef = React.useRef(null);
       const rowRef = React.useRef(null);
 
-      const currentSessionId = () => {
-        const root = frameRef.current;
-        if (!root || typeof root.closest !== "function") return null;
-        const owner = root.closest("[data-conversation-session]");
-        if (!owner) return null;
-        return owner.dataset.conversationSession || null;
-      };
-
-      const postState = React.useCallback((sessionId) => {
-        const messageToWorker = { type: "dsh-pwa:state", sessionId };
-        const registration = registrationRef.current;
-        if (registration && registration.active)
-          registration.active.postMessage(messageToWorker);
-        if (
-          window.navigator.serviceWorker &&
-          window.navigator.serviceWorker.controller
-        ) {
-          window.navigator.serviceWorker.controller.postMessage(
-            messageToWorker,
-          );
-        }
-      }, []);
-
-      const reportState = React.useCallback(() => {
-        postState(currentSessionId());
-      }, [postState]);
-
       React.useEffect(() => {
-        if ("serviceWorker" in window.navigator) {
-          void window.navigator.serviceWorker.ready
-            .then((registration) => {
-              registrationRef.current = registration;
-            })
-            .catch(() => undefined);
-        }
         const timer = window.setInterval(
           () => void renewSession(),
           RENEW_INTERVAL_MS,
         );
         const onVisibilityChange = () => {
-          if (document.visibilityState === "visible") {
-            void renewSession();
-            reportState();
-          }
+          if (document.visibilityState === "visible") void renewSession();
         };
         document.addEventListener("visibilitychange", onVisibilityChange);
-        reportState();
         return () => {
           window.clearInterval(timer);
           document.removeEventListener("visibilitychange", onVisibilityChange);
         };
-      }, [reportState]);
-
-      React.useEffect(() => {
-        reportState();
-      });
-
-      React.useEffect(() => () => postState(null), [postState]);
+      }, []);
 
       React.useEffect(() => {
         const row = rowRef.current;
@@ -341,7 +418,7 @@ window.__ModuleLoader__.load({
 
       return h(
         "div",
-        { ref: frameRef, style: { display: "contents" } },
+        { style: { display: "contents" } },
         children,
         hero
           ? h(
@@ -378,14 +455,18 @@ window.__ModuleLoader__.load({
             "message",
             onServiceWorkerMessage,
           );
+          const presence = createPresenceReporter();
+          const refresh = presence.refresh;
+          refreshPresence = refresh;
           if (typeof ctx.effect === "function") {
-            ctx.effect(
-              () => () =>
-                window.navigator.serviceWorker.removeEventListener(
-                  "message",
-                  onServiceWorkerMessage,
-                ),
-            );
+            ctx.effect(() => () => {
+              window.navigator.serviceWorker.removeEventListener(
+                "message",
+                onServiceWorkerMessage,
+              );
+              presence.dispose();
+              if (refreshPresence === refresh) refreshPresence = () => {};
+            });
           }
           void window.navigator.serviceWorker
             .register(new URL("./sw.js", document.baseURI).href)
