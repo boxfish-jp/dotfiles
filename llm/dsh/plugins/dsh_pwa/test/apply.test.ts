@@ -177,6 +177,7 @@ const flush = async (): Promise<void> => {
 };
 
 const ENDPOINT = "https://push.example.com/subscriptions/abc";
+const OTHER_ENDPOINT = "https://push.example.com/subscriptions/other";
 const KEYS = {
   p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 3)]).toString(
     "base64url",
@@ -211,6 +212,15 @@ const seedSubscription = async (
       endpoint,
       keys,
     }),
+  );
+
+const seedPresence = (
+  harness: ReturnType<typeof createHarness>,
+  body: unknown,
+): Promise<Response> =>
+  harness.callFetch(
+    "/api/pwa/presence",
+    postJson("https://example.ts.net/api/pwa/presence", body),
   );
 
 describe("service worker route", () => {
@@ -457,6 +467,228 @@ describe("subscriptions", () => {
     assert.equal(body.removed, 1);
     const remaining = storedSubscriptions(credentials).map((s) => s.endpoint);
     assert.deepEqual(remaining.sort(), [ENDPOINT, failing].sort());
+  });
+});
+
+describe("presence", () => {
+  const emitTurnEnd = async (
+    harness: ReturnType<typeof createHarness>,
+  ): Promise<void> => {
+    await harness.emit(
+      "session/event",
+      { id: "s1", header: {} },
+      { type: "turn/end" },
+    );
+    await flush();
+  };
+
+  test("visibleなpresenceがあるendpointにはturn/endを送らない", async () => {
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    const response = await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    assert.equal(response.status, 200);
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+  });
+
+  test("visible: falseを送ると再び送る", async () => {
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: false,
+    });
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 1);
+  });
+
+  test("別endpointのpresenceは他のendpointへの送信を妨げない", async () => {
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    await seedSubscription(harness, OTHER_ENDPOINT);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 1);
+    assert.equal(fake.calls[0]?.subscription.endpoint, OTHER_ENDPOINT);
+  });
+
+  test("同一endpointで1クライアントを隠しても他のvisibleなクライアントがあれば抑止する", async () => {
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c2",
+      visible: true,
+    });
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: false,
+    });
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+  });
+
+  test("/api/pwa/testはpresenceがあっても送る", async () => {
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    const response = await harness.callFetch(
+      "/api/pwa/test",
+      new Request("https://example.ts.net/api/pwa/test", { method: "POST" }),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(fake.calls.length, 1);
+    assert.equal(fake.calls[0]?.payload.kind, "test");
+  });
+
+  test("不正なpresence bodyは400", async () => {
+    const harness = createHarness(
+      new FakeCredentials(),
+      createSender().sender,
+    );
+    const invalidBodies: unknown[] = [
+      undefined,
+      {},
+      { endpoint: "http://push.example.com/x", clientId: "c1", visible: true },
+      { endpoint: ENDPOINT, clientId: "", visible: true },
+      { endpoint: ENDPOINT, clientId: "x".repeat(129), visible: true },
+      { endpoint: ENDPOINT, clientId: "c1", visible: "yes" },
+      {
+        endpoint: `https://push.example.com/${"a".repeat(2048)}`,
+        clientId: "c1",
+        visible: true,
+      },
+    ];
+    for (const body of invalidBodies) {
+      assert.equal((await seedPresence(harness, body)).status, 400);
+    }
+  });
+
+  test("presenceはTTLを過ぎると失効する", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+    t.mock.timers.tick(90_001);
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 1);
+  });
+
+  test("購読していないendpointのvisibleなpresenceは400", async () => {
+    const harness = createHarness(
+      new FakeCredentials(),
+      createSender().sender,
+    );
+    const visibleReport = await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    assert.equal(visibleReport.status, 400);
+    const hiddenReport = await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: false,
+    });
+    assert.equal(hiddenReport.status, 200);
+  });
+
+  test("30秒ごとの再報告で失効が延びる", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    const report = { endpoint: ENDPOINT, clientId: "c1", visible: true };
+    await seedPresence(harness, report);
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+    t.mock.timers.tick(60_000);
+    await seedPresence(harness, report);
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+    t.mock.timers.tick(40_000);
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+    t.mock.timers.tick(51_000);
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 1);
+  });
+
+  test("同一endpointで片方だけ期限切れでも他方が可視なら抑止する", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    t.mock.timers.tick(60_000);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c2",
+      visible: true,
+    });
+    t.mock.timers.tick(31_000);
+    await emitTurnEnd(harness);
+    assert.equal(fake.calls.length, 0);
+  });
+
+  test("questionのpushもpresenceで抑止される", async () => {
+    const fake = createSender();
+    const harness = createHarness(new FakeCredentials(), fake.sender);
+    await seedSubscription(harness);
+    await seedPresence(harness, {
+      endpoint: ENDPOINT,
+      clientId: "c1",
+      visible: true,
+    });
+    await harness.emit(
+      "user-questions/request",
+      { agent: { session: { id: "s2" } } },
+      async () => "answered",
+    );
+    await flush();
+    assert.equal(fake.calls.length, 0);
   });
 });
 
@@ -781,8 +1013,8 @@ describe("cordis.patch.yml", () => {
 });
 
 type ClientStub = {
-  focused: boolean;
-  visibilityState: string;
+  focused?: boolean;
+  visibilityState?: string;
   url: string;
   focus: () => Promise<ClientStub>;
   navigate: (url: string) => Promise<ClientStub>;
@@ -860,13 +1092,6 @@ describe("service worker behavior", () => {
         },
       };
     };
-    const fireMessage = async (data: unknown): Promise<void> => {
-      const handler = handlers.get("message");
-      assert.ok(handler !== undefined);
-      const { promises, waitUntil } = collect();
-      handler({ data, waitUntil } as never);
-      await Promise.all(promises);
-    };
     const firePush = async (payload: unknown): Promise<void> => {
       const handler = handlers.get("push");
       assert.ok(handler !== undefined);
@@ -901,20 +1126,18 @@ describe("service worker behavior", () => {
       await Promise.all(promises);
     };
     return {
+      cacheStore,
       clientsList,
       notifications,
       opened,
       fetchCalls,
-      fireMessage,
       firePush,
       fireFetch,
       fireClick,
     };
   };
 
-  const visibleClient = (): ClientStub => ({
-    focused: true,
-    visibilityState: "visible",
+  const createWindowClient = (): ClientStub => ({
     url: "https://example.ts.net/",
     focus: async function focus(this: ClientStub): Promise<ClientStub> {
       return this;
@@ -934,33 +1157,19 @@ describe("service worker behavior", () => {
     url: "/",
   });
 
-  test("今見ているセッションの通知だけを抑止する", async () => {
+  test("可視クライアントと一致するstateがあってもpushは通知を表示する", async () => {
     const sw = createSwHarness();
-    sw.clientsList.push(visibleClient());
-    await sw.fireMessage({ type: "dsh-pwa:state", sessionId: "s1" });
-    await sw.firePush(pushPayload("s1"));
-    assert.equal(sw.notifications.length, 0);
-    await sw.firePush(pushPayload("s2"));
-    assert.equal(sw.notifications.length, 1);
-  });
-
-  test("報告なし・null・不一致では必ず表示する", async () => {
-    const sw = createSwHarness();
-    sw.clientsList.push(visibleClient());
-    await sw.firePush(pushPayload("s1"));
-    assert.equal(sw.notifications.length, 1);
-    await sw.fireMessage({ type: "dsh-pwa:state", sessionId: "s1" });
-    await sw.fireMessage({ type: "dsh-pwa:state", sessionId: null });
-    await sw.firePush(pushPayload("s1"));
-    assert.equal(sw.notifications.length, 2);
-  });
-
-  test("hidden なクライアントしか居なければ表示する", async () => {
-    const sw = createSwHarness();
-    const client = visibleClient();
-    client.visibilityState = "hidden";
-    sw.clientsList.push(client);
-    await sw.fireMessage({ type: "dsh-pwa:state", sessionId: "s1" });
+    sw.clientsList.push({
+      ...createWindowClient(),
+      focused: true,
+      visibilityState: "visible",
+    });
+    sw.cacheStore.set(
+      "dsh-pwa-meta-v2",
+      new Map([
+        ["/__dsh_pwa_state__", Response.json({ sessionId: "s1" })],
+      ]),
+    );
     await sw.firePush(pushPayload("s1"));
     assert.equal(sw.notifications.length, 1);
   });
@@ -997,7 +1206,7 @@ describe("service worker behavior", () => {
     const sw = createSwHarness();
     let focused = 0;
     const messages: unknown[] = [];
-    const client = visibleClient();
+    const client = createWindowClient();
     client.focus = async function focus(this: ClientStub): Promise<ClientStub> {
       focused += 1;
       return this;

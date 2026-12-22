@@ -1,4 +1,5 @@
 import { decodeBase64Url } from "./base64url.js";
+import { createPresenceStore } from "./presence.js";
 import {
   createWebPushSender,
   generateVapid,
@@ -115,6 +116,9 @@ type PluginContext = {
 
 const MAX_SUBSCRIPTIONS = 32;
 const MAX_ENDPOINT_LENGTH = 2048;
+const MAX_CLIENT_ID_LENGTH = 128;
+const PRESENCE_TTL_MS = 90_000;
+const MAX_CLIENTS_PER_ENDPOINT = 8;
 
 const VAPID_RECORD_KEY = "dsh-pwa/vapid";
 const SUBSCRIPTIONS_RECORD_KEY = "dsh-pwa/subscriptions";
@@ -205,18 +209,23 @@ const subscriptionsPayload = (
   payload: { version: 1, subscriptions: [...subscriptions] },
 });
 
-const parseSubscriptionBody = (
-  value: unknown,
-): PushSubscriptionRecord | undefined => {
-  if (!isRecord(value) || typeof value.endpoint !== "string") return undefined;
-  if (value.endpoint.length > MAX_ENDPOINT_LENGTH) return undefined;
-  let endpoint: URL;
+const parseEndpoint = (value: unknown): string | undefined => {
+  if (typeof value !== "string" || value.length > MAX_ENDPOINT_LENGTH)
+    return undefined;
   try {
-    endpoint = new URL(value.endpoint);
+    if (new URL(value).protocol !== "https:") return undefined;
   } catch {
     return undefined;
   }
-  if (endpoint.protocol !== "https:") return undefined;
+  return value;
+};
+
+const parseSubscriptionBody = (
+  value: unknown,
+): PushSubscriptionRecord | undefined => {
+  if (!isRecord(value)) return undefined;
+  const endpoint = parseEndpoint(value.endpoint);
+  if (endpoint === undefined) return undefined;
   if (!isRecord(value.keys)) return undefined;
   if (
     typeof value.keys.p256dh !== "string" ||
@@ -232,9 +241,29 @@ const parseSubscriptionBody = (
     return undefined;
   if (decodeBase64Url(value.keys.auth)?.byteLength !== 16) return undefined;
   return {
-    endpoint: value.endpoint,
+    endpoint,
     keys: { p256dh: value.keys.p256dh, auth: value.keys.auth },
   };
+};
+
+type PresenceReport = {
+  readonly endpoint: string;
+  readonly clientId: string;
+  readonly visible: boolean;
+};
+
+const parsePresenceBody = (value: unknown): PresenceReport | undefined => {
+  if (!isRecord(value)) return undefined;
+  const endpoint = parseEndpoint(value.endpoint);
+  if (endpoint === undefined) return undefined;
+  if (
+    typeof value.clientId !== "string" ||
+    value.clientId === "" ||
+    value.clientId.length > MAX_CLIENT_ID_LENGTH
+  )
+    return undefined;
+  if (typeof value.visible !== "boolean") return undefined;
+  return { endpoint, clientId: value.clientId, visible: value.visible };
 };
 
 const browserSessionSecret = (
@@ -344,6 +373,12 @@ export const createApply =
         else console.error(error);
       };
 
+      const presence = createPresenceStore({
+        ttlMs: PRESENCE_TTL_MS,
+        maxEndpoints: MAX_SUBSCRIPTIONS,
+        maxClientsPerEndpoint: MAX_CLIENTS_PER_ENDPOINT,
+      });
+
       const sendToAll = async (
         payload: PushPayload,
       ): Promise<{ sent: number; removed: number }> => {
@@ -353,15 +388,23 @@ export const createApply =
             return [] as PushSubscriptionRecord[];
           },
         );
+        const now = Date.now();
+        const targets =
+          payload.kind === "test"
+            ? subscriptions
+            : subscriptions.filter(
+                (subscription) =>
+                  !presence.hasVisible(subscription.endpoint, now),
+              );
         const statuses = await Promise.all(
-          subscriptions.map((subscription) =>
+          targets.map((subscription) =>
             sender(subscription, payload).catch((error: unknown) => {
               logWarn(error);
               return 0;
             }),
           ),
         );
-        subscriptions.forEach((subscription, index) => {
+        targets.forEach((subscription, index) => {
           const status = statuses[index];
           if (
             status !== undefined &&
@@ -376,7 +419,7 @@ export const createApply =
             );
           }
         });
-        const stale = subscriptions
+        const stale = targets
           .filter(
             (_, index) => statuses[index] === 410 || statuses[index] === 404,
           )
@@ -466,6 +509,48 @@ export const createApply =
                 subscription,
               ]),
           );
+          return Response.json({ ok: true });
+        },
+      });
+
+      injected.connection.fetch.register({
+        path: "/api/pwa/presence",
+        methods: ["POST"],
+        requestBody: "buffered",
+        fetch: async (request) => {
+          const body = await request.json().catch(() => undefined);
+          const report = parsePresenceBody(body);
+          if (report === undefined) {
+            return Response.json(
+              { error: "invalid presence" },
+              { status: 400 },
+            );
+          }
+          if (report.visible) {
+            const subscriptions = await readSubscriptions();
+            if (
+              !subscriptions.some(
+                (subscription) => subscription.endpoint === report.endpoint,
+              )
+            ) {
+              return Response.json(
+                { error: "unknown endpoint" },
+                { status: 400 },
+              );
+            }
+          }
+          const result = presence.report(
+            report.endpoint,
+            report.clientId,
+            report.visible,
+            Date.now(),
+          );
+          if (!result.ok) {
+            return Response.json(
+              { error: result.error },
+              { status: 400 },
+            );
+          }
           return Response.json({ ok: true });
         },
       });

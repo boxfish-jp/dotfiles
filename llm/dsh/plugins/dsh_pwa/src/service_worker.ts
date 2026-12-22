@@ -1,18 +1,5 @@
 export const serviceWorkerSource: string = `
 const ASSET_CACHE = 'dsh-pwa-assets-v2';
-const META_CACHE = 'dsh-pwa-meta-v2';
-const STATE_KEY = '/__dsh_pwa_state__';
-let reportedState = null;
-
-const readReportedState = async () => {
-  if (reportedState) return reportedState;
-  try {
-    const cache = await caches.open(META_CACHE);
-    const response = await cache.match(STATE_KEY);
-    if (response) return await response.json();
-  } catch (error) {}
-  return null;
-};
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -22,22 +9,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
     await Promise.all(names
-      .filter((name) => name !== ASSET_CACHE && name !== META_CACHE)
+      .filter((name) => name !== ASSET_CACHE)
       .map((name) => caches.delete(name)));
     await self.clients.claim();
-  })());
-});
-
-self.addEventListener('message', (event) => {
-  const data = event.data;
-  if (!data || data.type !== 'dsh-pwa:state') return;
-  reportedState = { sessionId: data.sessionId ?? null };
-  const state = reportedState;
-  event.waitUntil((async () => {
-    const cache = await caches.open(META_CACHE);
-    await cache.put(STATE_KEY, new Response(JSON.stringify(state), {
-      headers: { 'content-type': 'application/json' },
-    }));
   })());
 });
 
@@ -82,18 +56,6 @@ self.addEventListener('push', (event) => {
       const data = event.data ? event.data.json() : null;
       if (data && typeof data === 'object') Object.assign(payload, data);
     } catch (error) {}
-    const state = await readReportedState();
-    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const visibleFocused = clients.some((client) =>
-      client.focused && (client.visibilityState === undefined || client.visibilityState === 'visible'));
-    const suppress = visibleFocused
-      && state !== null
-      && state.sessionId !== null
-      && state.sessionId !== undefined
-      && payload.sessionId !== null
-      && payload.sessionId !== undefined
-      && state.sessionId === payload.sessionId;
-    if (suppress) return;
     const icon = new URL('./icon-192.png', self.registration.scope).href;
     await self.registration.showNotification(payload.title || 'DSH', {
       body: payload.body,
