@@ -573,10 +573,7 @@ describe("presence", () => {
   });
 
   test("不正なpresence bodyは400", async () => {
-    const harness = createHarness(
-      new FakeCredentials(),
-      createSender().sender,
-    );
+    const harness = createHarness(new FakeCredentials(), createSender().sender);
     const invalidBodies: unknown[] = [
       undefined,
       {},
@@ -613,10 +610,7 @@ describe("presence", () => {
   });
 
   test("購読していないendpointのvisibleなpresenceは400", async () => {
-    const harness = createHarness(
-      new FakeCredentials(),
-      createSender().sender,
-    );
+    const harness = createHarness(new FakeCredentials(), createSender().sender);
     const visibleReport = await seedPresence(harness, {
       endpoint: ENDPOINT,
       clientId: "c1",
@@ -1166,9 +1160,7 @@ describe("service worker behavior", () => {
     });
     sw.cacheStore.set(
       "dsh-pwa-meta-v2",
-      new Map([
-        ["/__dsh_pwa_state__", Response.json({ sessionId: "s1" })],
-      ]),
+      new Map([["/__dsh_pwa_state__", Response.json({ sessionId: "s1" })]]),
     );
     await sw.firePush(pushPayload("s1"));
     assert.equal(sw.notifications.length, 1);

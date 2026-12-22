@@ -546,10 +546,7 @@ export const createApply =
             Date.now(),
           );
           if (!result.ok) {
-            return Response.json(
-              { error: result.error },
-              { status: 400 },
-            );
+            return Response.json({ error: result.error }, { status: 400 });
           }
           return Response.json({ ok: true });
         },
