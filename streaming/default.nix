@@ -2,7 +2,6 @@
 let
   lib = inputs.nixpkgs.lib;
   params = import ./_params.nix;
-  workDirShell = lib.replaceStrings [ "~" ] [ "$HOME" ] params.workDir;
 in
 {
   flake.homeModules.streaming = _: {
@@ -10,7 +9,7 @@ in
       streaming-kit-cli = {
         enable = true;
 
-        inherit (params) workDir serverUrl;
+        inherit (params) serverUrl;
 
         vicinaeExtension.enable = true;
 
@@ -33,7 +32,7 @@ in
     {
       packages = {
         streaming-kit-cli = pkgs.writeShellScriptBin "streaming-kit-cli" ''
-          exec ${lib.getExe' cli "cli"} run "''${WORK_DIR:-${workDirShell}}" "''${SERVER_URL:-${params.serverUrl}}" "$@"
+          exec ${lib.getExe' cli "cli"} run "''${SERVER_URL:-${params.serverUrl}}" "$@"
         '';
 
         streaming-kit-hub = pkgs.writeShellScriptBin "streaming-kit-hub" ''
