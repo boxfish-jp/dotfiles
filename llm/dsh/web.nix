@@ -150,6 +150,10 @@
       };
     in
     {
+      imports = [
+        (lib.mkRenamedOptionModule [ "llm" "dsh" "web" "servePort" ] [ "llm" "dsh" "web" "serve" "port" ])
+      ];
+
       options.llm.dsh.web = {
         enable = lib.mkEnableOption "the dsh web GUI served on the Tailscale network";
 
@@ -192,7 +196,10 @@
           port = lib.mkOption {
             type = lib.types.addCheck lib.types.port (p: p > 0);
             default = 8443;
-            description = "HTTPS port exposed by `tailscale serve` in front of the DSH Web GUI.";
+            description = ''
+              HTTPS port exposed by `tailscale serve` in front of the DSH Web
+              GUI when `serve.enable` is set, forwarding to `port`.
+            '';
           };
         };
 
