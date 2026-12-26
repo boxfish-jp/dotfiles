@@ -65,6 +65,9 @@ in
       # sandbox ホスト内のローカル MCP を使う sandbox プロファイルは sandbox だけに用意する。
       llm.dsh.sandboxProfile.enable = builtins.elem config.home.username [ "sandbox" ];
 
+      # HTTPS 公開 (tailscale serve) は sandbox ホストだけに限定する。
+      llm.dsh.web.serve.enable = builtins.elem config.home.username [ "sandbox" ];
+
       xdg.configFile."opencode".source =
         config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/dotfiles/llm/opencode";
     }
