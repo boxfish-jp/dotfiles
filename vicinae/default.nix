@@ -21,6 +21,7 @@
       programs.vicinae = {
         enable = true;
         settings.language = "en";
+        settings.keybinding = "vim";
         # 上流のwrapperがPATHにnodejsと$out/binをprefixするせいで、
         # vicinaeから起動したアプリ(ghostty等)にnodejsが漏れるため除去する。
         # extension-managerはnodeをPATHから探すので、VICINAE_NODE_BINで明示指定する。
