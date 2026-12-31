@@ -1,0 +1,14 @@
+- insert:
+    - id: subagent-model-selection-settings
+      name: "@deepseek-ai/dsh-tool-subagent/model-selection-settings"
+      config:
+        enabled: true
+        allowedModels:
+          - provider: antigravity-acp
+            model: gemini-4-neon
+          - provider: antigravity-acp
+            model: gemini-4-carbon
+          - provider: antigravity-acp
+            model: gemini-helium
+          - provider: antigravity-acp
+            model: gemini-4-hydrogen

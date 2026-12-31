@@ -27,6 +27,10 @@ in
         cp -r ${./config/sarashina} "$out"
       '';
 
+      subagentModelSelectionConfig = pkgs.runCommand "dsh-subagent-model-selection-config" { } ''
+        cp -r ${./config/subagent-model-selection} "$out"
+      '';
+
       mkDsh =
         profiles: exceptPlugins:
         inputs.mkdsh-nix.lib.mkDsh {
@@ -42,6 +46,7 @@ in
           plugins = plugins.listFor pkgs exceptPlugins [ ] ++ [
             opencodeGoConfig
             sarashinaConfig
+            subagentModelSelectionConfig
           ];
           inherit profiles;
         };

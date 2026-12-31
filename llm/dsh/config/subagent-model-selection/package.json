@@ -1,0 +1,10 @@
+{
+  "name": "@local/subagent-model-selection-config",
+  "version": "0.0.0",
+  "private": true,
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
