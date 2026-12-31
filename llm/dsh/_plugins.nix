@@ -58,6 +58,9 @@ let
     lib.mapAttrs' (name: package: lib.nameValuePair "dsh-plugin-${name}" package) (
       inputs.nix-node-build.lib.mkNodeApps {
         inherit pkgs;
+        defaults = {
+          nodejs = pkgs.nodejs_24;
+        };
         packages = nodePackages;
       }
     );

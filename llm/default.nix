@@ -46,6 +46,7 @@ in
   flake.homeModules.llm =
     {
       config,
+      pkgs,
       self,
       ...
     }:
@@ -53,6 +54,10 @@ in
       imports = [
         self.homeModules.dsh
         self.homeModules.dsh-web
+      ];
+
+      home.packages = [
+        inputs.llm-agents.packages.${pkgs.system}.antigravity-cli
       ];
 
       llm.dsh.web.enable = builtins.elem config.home.username [

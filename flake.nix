@@ -33,6 +33,11 @@
       flake = false;
     };
 
+    dsh-antigravity-acp = {
+      url = "github:AlaIchhe/dsh-antigravity-acp/v2.7.1";
+      flake = false;
+    };
+
     imozuru-dsh = {
       url = "github:boxfish-jp/imozuru-dsh";
       flake = false;
@@ -101,7 +106,7 @@
       isFlakeModule = file: file.hasExt "nix" && file.name != "flake.nix" && !hasPrefix "_" file.name;
 
       dshPluginSources = {
-        inherit (inputs) dsh-opencode-go;
+        inherit (inputs) dsh-opencode-go dsh-antigravity-acp;
       };
 
       dshSkillSources = {
