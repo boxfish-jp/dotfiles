@@ -85,7 +85,7 @@
       url = "github:noctalia-dev/noctalia";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Upstream: https://codeberg.org/wvhulle/bootvine (bootvine/mirror-sync.sh)
+    # Upstream: https://codeberg.org/wvhulle/bootvine
     bootvine = {
       url = "github:boxfish-jp/bootvine?ref=main";
       inputs.nixpkgs.follows = "nixpkgs";
