@@ -38,15 +38,16 @@
       "locked": {
         "lastModified": 1798048366,
         "narHash": "sha256-dGlDIJiJZTvetj0fDOligbjW5ApC0OcQefs9636oXo8=",
-        "ref": "refs/heads/main",
+        "owner": "boxfish-jp",
+        "repo": "bootvine",
         "rev": "c80030d53946f17fa78511da3a09ce7967961b5c",
-        "revCount": 271,
-        "type": "git",
-        "url": "https://codeberg.org/wvhulle/bootvine"
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "https://codeberg.org/wvhulle/bootvine"
+        "owner": "boxfish-jp",
+        "ref": "main",
+        "repo": "bootvine",
+        "type": "github"
       }
     },
     "browser-chan": {
