@@ -112,6 +112,23 @@
         "type": "github"
       }
     },
+    "dsh-antigravity-acp": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798299697,
+        "narHash": "sha256-7m0GAA9rXFe3M5/yEDqpOpb/y0lw3emuH3Ne5PQwPMU=",
+        "owner": "AlaIchhe",
+        "repo": "dsh-antigravity-acp",
+        "rev": "2361cfe20ba6e132fe28b635ee5dfb91c2321075",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AlaIchhe",
+        "ref": "v2.7.1",
+        "repo": "dsh-antigravity-acp",
+        "type": "github"
+      }
+    },
     "dsh-opencode-go": {
       "flake": false,
       "locked": {
@@ -659,6 +676,7 @@
         "anime-log-mcp": "anime-log-mcp",
         "bootvine": "bootvine",
         "browser-chan": "browser-chan",
+        "dsh-antigravity-acp": "dsh-antigravity-acp",
         "dsh-opencode-go": "dsh-opencode-go",
         "flake-parts": "flake-parts_2",
         "fugudrop": "fugudrop",
